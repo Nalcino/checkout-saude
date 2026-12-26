@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout para profissionais de saúde</title>
+<meta name="claude:search" content="Protótipo navegável de um checkout assistido para médicos e dentistas. O profissional cadastra a cobrança, o seller negocia dentro do limite de desconto e o paciente paga por um link simulado. Três visões em vinho e branco, com dados fictícios. Também: mockup de app, funil de cobranças, MVP.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#190d13);--ink:light-dark(#24121a,#fbeef2);--mut:light-dark(#6d5660,#c7a9b5);--line:light-dark(#e6d8dd,#472a37);--soft:light-dark(#faeef1,#29161f);--wine:light-dark(#5c1233,#4a0f2a);--act:light-dark(#5c1233,#ffb3c8);--on:light-dark(#fff,#2b0817);--hot:light-dark(#c92a3f,#ff8b93)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Albert Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}h2{font-size:25px;line-height:1.15;font-weight:750}h3{font-size:17px}
+small,.mut{color:var(--mut)}small{font-size:14px}
+header{background:var(--wine);color:#fff;padding:12px max(16px,calc(50vw - 604px)) 0}
+header>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font-size:17px}header button.re{background:none;color:#fff;border-color:#ffffff66}
+nav{display:flex;gap:4px;margin-top:8px}
+nav a{color:#fff;text-decoration:none;padding:11px 18px;border-radius:10px 10px 0 0;font-weight:600;min-height:46px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+nav i{font-style:normal;font-size:13px;background:#ff5a6b;color:#2b0817;border-radius:9px;padding:1px 7px;margin-left:5px}
+main{max-width:1240px;margin:auto;padding:26px 16px 90px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:14px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:22px 0;background:var(--soft);border-radius:14px}
+.kpi div{padding:16px 18px}.kpi strong{display:block;font-size:clamp(18px,3.4vw,31px);line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums}.kpi small{line-height:1.25;display:block}
+button,.in,select,textarea{font:inherit;color:inherit;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
+button{padding:9px 16px;font-weight:600;cursor:pointer}.pri{background:var(--act);color:var(--on);border-color:var(--act)}button:disabled{opacity:.45;cursor:default}
+.bad{color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.in,select,textarea{width:100%;padding:9px 12px}textarea{min-height:92px;resize:vertical}
+label{display:block;font-weight:600;font-size:15px}label .in,label select,label textarea{margin-top:5px;font-weight:400;font-size:16px}
+.filt{display:flex;gap:10px;margin-bottom:10px}.filt select{width:auto;max-width:48%;flex:none}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 12px;font-weight:400}
+.row[aria-pressed=true]{background:var(--soft);border-radius:9px}.row b,.row span:nth-child(2){font-weight:700}.row>:nth-child(even){text-align:right}
+.st{font-size:14px;font-weight:600;white-space:nowrap}.st::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--c)}
+.det{border:1px solid var(--line);border-radius:16px;padding:22px}.det section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.big{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:18px 0 0;padding:0;list-style:none;font-size:13px;color:var(--mut)}
+.steps li{border-top:5px solid var(--line);padding-top:5px;line-height:1.2}.steps .on{border-color:var(--act);color:var(--ink);font-weight:600}
+dl{margin:8px 0 0}dl div{display:flex;justify-content:space-between;gap:14px;padding:5px 0}dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.tot{border-top:1px solid var(--line);margin-top:5px;font-weight:700}
+ul.inc{margin:8px 0 0;padding-left:20px}.log{list-style:none;padding:0;margin:8px 0 0;font-size:15px}.log li{padding:4px 0}
+input[type=range]{width:100%;accent-color:var(--act);height:44px}input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--act);flex:none;margin:2px 0 0}
+.note{background:var(--soft);border-radius:11px;padding:14px;margin-top:14px}.msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+form{max-width:760px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}.w{grid-column:1/-1}.chk{display:flex;gap:10px;align-items:start;font-weight:500}
+.pat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:48px;align-items:start}
+.phone{border:9px solid light-dark(#24121a,#6b4555);border-radius:38px;overflow:hidden;background:var(--bg)}
+.phone>div{padding:22px}.phone .hd{background:var(--wine);color:#fff}.phone .hd small{color:#ffdbe5}
+.opt{display:flex;gap:10px;border:1px solid var(--line);border-radius:11px;padding:12px;margin-top:9px;font-weight:600}.opt small{display:block;font-weight:400}
+.phone .pri{width:100%;margin-top:14px;min-height:50px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:light-dark(#24121a,#fbeef2);color:light-dark(#fff,#24121a);border-radius:12px;padding:10px 12px 10px 18px;display:flex;gap:14px;align-items:center;z-index:9}#toast[hidden]{display:none}#toast button{background:none;color:inherit;border-color:currentColor}
+.back{display:none;margin-bottom:12px}.empty{padding:28px 12px;color:var(--mut)}
+@media(max-width:860px){.split{display:block}.split.open .list{display:none}.split:not(.open) .det{display:none}.back{display:inline-block}.pat{display:flex;flex-direction:column;gap:22px}.pat>*{width:100%;max-width:440px;margin-inline:auto}}
+@media(max-width:560px){nav a{padding:11px 12px}.kpi div{padding:12px 10px}form{grid-template-columns:minmax(0,1fr)}.det{padding:16px}h1{font-size:28px}.steps{font-size:13px;hyphens:auto}}
+</style></head><body>
+<header><div><b>Checkout assistido</b><button class="re" data-a="reset">Reiniciar dados</button></div>
+<nav id="nav" aria-label="Visões"></nav></header>
+<main id="app"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='checkout-saude-v1',DAY=864e5;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const pct=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+const num=s=>{s=String(s).replace(/[^\d.,]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return s===''?NaN:Number(s)};
+const when=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const date=t=>new Date(t).toLocaleDateString('pt-BR');
+const DOCS=[{id:'d1',n:'Dra. Helena Prado',e:'Cirurgia plástica',com:5},{id:'d2',n:'Dr. Caio Menezes',e:'Implantodontia',com:6},{id:'d3',n:'Dra. Lívia Torres',e:'Dermatologia',com:8}];
+const TAX=2;
+const ST={nova:['Nova','#e5484d'],contato:['Em contato','#d98200'],link:['Link enviado','#8a5bd6'],paga:['Paga','#2b7fd0'],realizada:['Realizada','#2f9461'],expirada:['Expirada','#8c7a82'],recusada:['Recusada','#8c7a82'],cancelada:['Cancelada','#8c7a82'],reembolsada:['Reembolsada','#8c7a82']};
+const blank=()=>({nome:'',tel:'',mail:'',proc:'',inc:'',valor:'',max:'10',parc:'12',fee:'medico',ok:false});
+function seed(){
+ const n=Date.now(),c=(id,doc,nome,proc,inc,valor,max,st,days,x={})=>({id,doc,nome,tel:'(11) 5555-01'+id,mail:nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ /g,'.')+'@exemplo.com',proc,inc,valor:valor*100,max,disc:0,parc:12,fee:'medico',com:DOCS.find(d=>d.id===doc).com,tax:TAX,st,req:null,at:n-days*DAY,exp:null,pay:null,log:[[n-days*DAY,'Cobrança cadastrada']],...x});
+ return{docId:'d1',sel:{medico:41,seller:41},open:{},pat:43,q:'',f:'',form:null,draft:blank(),next:48,cs:[
+ c(41,'d1','Marina Lopes','Mamoplastia de aumento','Honorários da equipe cirúrgica\nPróteses de silicone\nHospital e anestesista\n3 retornos',24500,8,'nova',.05),
+ c(42,'d2','Roberto Dias','Implante dentário unitário','Implante e coroa em porcelana\nCirurgia guiada\nRetornos por 6 meses',4800,10,'contato',1,{disc:5,req:{p:15,s:'aberto'}}),
+ c(43,'d3','Camila Rocha','Toxina botulínica, terço superior','Aplicação em testa, glabela e olhos\nRetoque em 15 dias',1200,5,'link',1,{disc:5,parc:3,exp:n+6*DAY}),
+ c(44,'d1','Patrícia Nunes','Blefaroplastia superior','Honorários e centro cirúrgico\nSedação\n2 retornos',9800,6,'paga',4,{disc:4,pay:{m:'cartao',n:6,at:n-2*DAY}}),
+ c(45,'d1','Sérgio Alves','Retirada de lesão de pele','Procedimento em consultório\nExame anatomopatológico',1650,5,'realizada',12,{parc:3,pay:{m:'pix',n:1,at:n-9*DAY}}),
+ c(46,'d1','Bianca Freitas','Lipoaspiração de abdome','Honorários da equipe\nHospital e anestesista\nCinta e 4 retornos',16800,7,'link',10,{exp:n-3*DAY}),
+ c(47,'d2','Júlia Campos','Clareamento dental','2 sessões em consultório\nKit para uso em casa',1100,10,'recusada',6)]}}
+let S,undo=null,timer;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S?.cs)S=seed();
+let pay={m:'pix',n:1,ok:false};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const view=()=>['medico','seller','paciente'].includes(location.hash.slice(1))?location.hash.slice(1):'medico';
+const doc=c=>DOCS.find(d=>d.id===c.doc),get=id=>S.cs.find(c=>c.id===+id);
+const st=c=>c.st==='link'&&c.exp<Date.now()?'expirada':c.st;
+const lim=c=>c.req?.s==='aprovado'?Math.max(c.max,c.req.p):c.max;
+const price=(c,d=c.disc)=>Math.round(c.valor*(1-d/100));
+const rate=(m,n)=>m==='pix'?1:3.5+(n-1);
+const split=(c,m=c.pay?.m||'pix',n=c.pay?.n||1,d=c.disc)=>{const p=price(c,d),fee=Math.round(p*rate(m,n)/100),com=Math.round(p*c.com/100),tax=Math.round(p*c.tax/100),pat=c.fee==='paciente'&&m==='cartao';return{p,fee,com,tax,pat,total:pat?p+fee:p,net:p-com-tax-(pat?0:fee)}};
+const isPaid=c=>['paga','realizada'].includes(c.st),isOpen=c=>['nova','contato','link'].includes(st(c));
+const sum=(a,f)=>a.reduce((t,c)=>t+f(c),0);
+const badge=c=>`<span class="st" style="--c:${ST[st(c)][1]}">${ST[st(c)][0]}</span>`;
+const btn=(a,t,k='',x='')=>`<button type="button" data-a="${a}" class="${k}" ${x}>${t}</button>`;
+const log=(c,t)=>c.log.unshift([Date.now(),t]);
+const kpi=a=>`<div class="kpi">${a.map(([l,v])=>`<div><small>${l}</small><strong>${v}</strong></div>`).join('')}</div>`;
+function toast(t,u){clearTimeout(timer);$('toast').innerHTML=`<span>${esc(t)}</span>${u?btn('undo','Desfazer'):''}`;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,7000)}
+function list(cs,role){
+ const q=S.q.toLowerCase(),r=cs.filter(c=>(!S.f||st(c)===S.f)&&(c.nome+' '+c.proc+' '+doc(c).n).toLowerCase().includes(q)).sort((a,b)=>b.at-a.at);
+ return`<div class="list"><div class="filt"><input class="in" id="q" type="search" aria-label="Buscar cobrança" placeholder="Buscar" value="${esc(S.q)}"><select id="f" aria-label="Filtrar por status"><option value="">Todos</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${S.f===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
+ ${r.map(c=>`<button class="row" data-a="sel" data-id="${c.id}" aria-pressed="${S.sel[role]===c.id}"><b>${esc(c.nome)}</b><span>${brl(price(c))}</span><small>${esc(c.proc)}${role==='seller'?'<br>'+doc(c).n:''}</small>${badge(c)}</button>`).join('')||'<p class="empty">Nenhuma cobrança encontrada. Mude a busca ou o filtro.</p>'}</div>`}
+function head(c){
+ const i={nova:0,contato:1,link:2,paga:3,realizada:4}[st(c)];
+ return`${btn('back','Voltar à lista','back')}<div class="top"><div><h2>${esc(c.nome)}</h2><p>${esc(c.proc)}</p></div>${badge(c)}</div>${i===undefined?'':`<ol class="steps">${['Nova','Em contato','Link enviado','Paga','Realizada'].map((s,j)=>`<li class="${j<=i?'on':''}">${s}</li>`).join('')}</ol>`}`}
+const includes=c=>`<section><h3>O que está incluso</h3><ul class="inc">${c.inc.split('\n').filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>`;
+const history=c=>`<section><h3>Histórico</h3><ul class="log">${c.log.map(([t,x])=>`<li><small>${when(t)}</small> ${esc(x)}</li>`).join('')}</ul></section>`;
+function doctor(){
+ const cs=S.cs.filter(c=>c.doc===S.docId),d=DOCS.find(d=>d.id===S.docId);if(S.form)return form(d);
+ let c=get(S.sel.medico);if(!c||c.doc!==S.docId)c=cs[0];if(c)S.sel.medico=c.id;
+ return`<div class="top"><div><h1>Minhas cobranças</h1><p class="mut">${d.e}</p></div><div class="acts"><select id="doc" aria-label="Profissional" style="width:auto">${DOCS.map(x=>`<option value="${x.id}" ${x.id===S.docId?'selected':''}>${x.n}</option>`).join('')}</select>${btn('new','Nova cobrança','pri')}</div></div>
+ ${kpi([['Em negociação',brl(sum(cs.filter(isOpen),c=>price(c)))],['Vendido',brl(sum(cs.filter(isPaid),c=>price(c)))],['Líquido para você',brl(sum(cs.filter(isPaid),c=>split(c).net))]])}
+ <div class="split ${S.open.medico?'open':''}">${list(cs,'medico')}${c?docDetail(c):''}</div>`}
+function docDetail(c){
+ const s=st(c),x=split(c);
+ return`<article class="det">${head(c)}
+ ${c.req?.s==='aberto'&&['nova','contato'].includes(s)?`<div class="note"><b>O seller pediu ${pct(c.req.p)} de desconto</b><p>Seu limite é ${pct(c.max)}. Com a aprovação, o valor pode cair para ${brl(price(c,c.req.p))}.</p><div class="acts">${btn('approve','Aprovar','pri')}${btn('deny','Negar')}</div></div>`:''}
+ <section><h3>${isPaid(c)?'Divisão do pagamento':'Previsão se pagar por Pix'}</h3><dl><div><dt>Valor do procedimento</dt><dd>${brl(c.valor)}</dd></div>${c.disc?`<div><dt>Desconto (${pct(c.disc)})</dt><dd>− ${brl(c.valor-x.p)}</dd></div>`:''}<div><dt>Comissão do seller (${pct(c.com)})</dt><dd>− ${brl(x.com)}</dd></div><div><dt>Plataforma (${pct(c.tax)})</dt><dd>− ${brl(x.tax)}</dd></div><div><dt>Taxa do pagamento${x.pat?', paga pelo paciente':''}</dt><dd>${x.pat?brl(0):'− '+brl(x.fee)}</dd></div><div class="tot"><dt>Você recebe</dt><dd>${brl(x.net)}</dd></div></dl></section>
+ <section><h3>Condições</h3><dl><div><dt>Desconto máximo</dt><dd>${pct(lim(c))}</dd></div><div><dt>Parcelamento</dt><dd>até ${c.parc}x</dd></div><div><dt>Contato</dt><dd>${esc(c.tel)}<br>${esc(c.mail)}</dd></div></dl></section>
+ ${includes(c)}<div class="acts">${['nova','contato'].includes(s)?btn('edit','Editar')+btn('cancel','Cancelar cobrança','bad'):''}${s==='link'?btn('cancel','Cancelar cobrança','bad'):''}${s==='paga'?btn('done','Marcar como realizado','pri')+btn('refund','Reembolsar','bad'):''}</div>${history(c)}</article>`}
+function form(d){
+ const v=S.draft,f=(id,l,x='',cl='')=>`<label class="${cl}">${l}<input class="in" id="v-${id}" value="${esc(v[id])}" ${x}></label>`;
+ return`${btn('closeform','Voltar às cobranças')}<h1 style="margin-top:20px">${S.form==='new'?'Nova cobrança':'Editar cobrança'}</h1><p class="mut">${d.n}. Ao salvar uma nova cobrança, o seller é avisado.</p>
+ <form id="form" novalidate>${f('nome','Nome do paciente','autocomplete="off"','w')}${f('tel','Telefone','type="tel" autocomplete="off" placeholder="(11) 5555-0100"')}${f('mail','E-mail','type="email" autocomplete="off"')}${f('proc','Procedimento','placeholder="Ex.: implante dentário"','w')}
+ <label class="w">O que está incluso, um item por linha<textarea id="v-inc">${esc(v.inc)}</textarea></label>${f('valor','Valor (R$)','inputmode="decimal" placeholder="4.800,00"')}${f('max','Desconto máximo (%)','inputmode="decimal"')}
+ <label>Parcelamento<select id="v-parc">${[1,2,3,6,10,12].map(n=>`<option value="${n}" ${+v.parc===n?'selected':''}>${n===1?'Somente à vista':'Até '+n+'x'}</option>`).join('')}</select></label>
+ <label>Quem paga a taxa do cartão<select id="v-fee"><option value="medico">Profissional</option><option value="paciente" ${v.fee==='paciente'?'selected':''}>Paciente</option></select></label>
+ <label class="w chk"><input type="checkbox" id="v-ok" ${v.ok?'checked':''}><span>O paciente autorizou o compartilhamento destes dados com a equipe de cobrança.</span></label>
+ <p class="w bad" id="err" role="alert"></p><div class="w acts" style="margin:0"><button class="pri">${S.form==='new'?'Enviar ao seller':'Salvar alterações'}</button></div></form>`}
+function message(c){const p=split(c);return`Olá, ${c.nome.split(' ')[0]}! Falo em nome de ${doc(c).n}.\n\nSeu orçamento de ${c.proc} ficou em ${brl(p.p)}${c.disc?`, já com ${pct(c.disc)} de desconto`:''}. Pode ser por Pix ou cartão${c.parc>1?` em até ${c.parc}x`:''}.\n\nEstá incluso:\n${c.inc.split('\n').filter(Boolean).map(x=>'• '+x).join('\n')}${st(c)==='link'?`\n\nPara conferir e pagar: https://checkout.example/${c.id}\nO link vale até ${date(c.exp)}.`:'\n\nPosso enviar o link de pagamento?'}`}
+function seller(){
+ let c=get(S.sel.seller)||S.cs[0];S.sel.seller=c.id;
+ return`<div class="top"><div><h1>Fila de cobranças</h1><p class="mut">Todos os profissionais</p></div></div>
+ ${kpi([['Novas para contatar',S.cs.filter(c=>st(c)==='nova').length],['Comissão a liberar',brl(sum(S.cs.filter(c=>c.st==='paga'),c=>split(c).com))],['Comissão liberada',brl(sum(S.cs.filter(c=>c.st==='realizada'),c=>split(c).com))]])}
+ <div class="split ${S.open.seller?'open':''}">${list(S.cs,'seller')}${selDetail(c)}</div>`}
+function selDetail(c){
+ const s=st(c),neg=['nova','contato'].includes(s),x=split(c),m=lim(c);
+ return`<article class="det">${head(c)}<p style="margin-top:14px">${esc(c.tel)} · ${esc(c.mail)}</p><small>${doc(c).n}, ${doc(c).e.toLowerCase()}</small>
+ <section><div class="big" id="lp">${brl(x.p)}</div><p class="mut">Sua comissão: <b id="lc">${brl(x.com)}</b> (${pct(c.com)})</p>
+ ${neg?`<label style="margin-top:12px">Desconto: <span id="ld">${pct(c.disc)}</span> de até ${pct(m)}<input type="range" id="disc" min="0" max="${m}" step="0.5" value="${c.disc}"></label>
+ ${c.req?.s==='aberto'?`<p class="note">Aguardando o profissional responder ao pedido de ${pct(c.req.p)}.</p>`:`${c.req?.s==='negado'?`<p class="note">O pedido de ${pct(c.req.p)} foi negado.</p>`:''}<div class="acts" style="align-items:end"><label style="flex:1">Precisa de mais? Peça ao profissional (%)<input class="in" id="ask" inputmode="decimal" placeholder="Acima de ${pct(m)}"></label>${btn('ask','Pedir aprovação')}</div>`}`:''}</section>
+ ${neg||s==='link'?`<section><h3>Mensagem para o WhatsApp</h3><div class="note msg" id="msg">${esc(message(c))}</div><div class="acts">${btn('copy','Copiar mensagem')}</div></section>`:''}
+ <div class="acts">${s==='nova'?btn('contact','Registrar contato','pri'):''}${s==='contato'?btn('link','Gerar link de pagamento','pri')+btn('refuse','Paciente recusou','bad'):''}${s==='link'?btn('seepat','Abrir como paciente','pri')+btn('reopen','Alterar proposta'):''}${['expirada','recusada'].includes(s)?btn('reopen','Retomar negociação','pri'):''}</div>
+ ${s==='paga'?'<p class="note">A comissão é liberada quando o profissional marcar o procedimento como realizado.</p>':''}
+ ${includes(c)}<section><label>Anotação do contato<input class="in" id="note" placeholder="Ex.: pediu retorno na sexta"></label><div class="acts">${btn('note','Salvar anotação')}</div></section>${history(c)}</article>`}
+function patient(){
+ const cs=S.cs.filter(c=>c.st==='link'||isPaid(c));let c=cs.find(c=>c.id===S.pat)||cs[0];
+ if(!c)return'<h1>Nenhum link enviado</h1><p class="empty">Gere um link na visão do seller para ver o checkout.</p>';S.pat=c.id;
+ return`<div class="pat"><div><h1>O que o paciente vê</h1><p class="mut" style="margin:10px 0 20px">O paciente abre o link no celular, sem criar conta.</p><label>Link aberto<select id="pat">${cs.map(x=>`<option value="${x.id}" ${x===c?'selected':''}>${esc(x.nome)}: ${ST[st(x)][0].toLowerCase()}</option>`).join('')}</select></label><p class="note">Nenhum pagamento real acontece aqui. As taxas de pagamento são exemplos.</p></div><div class="phone">${checkout(c)}</div></div>`}
+function checkout(c){
+ const s=st(c),h=`<div class="hd"><small>${doc(c).n}</small><h2>${esc(c.proc)}</h2></div>`;
+ if(s==='expirada')return h+`<div><h2>Este link expirou</h2><p style="margin-top:8px">A proposta valeu até ${date(c.exp)}. Fale com o consultório para receber um novo link.</p></div>`;
+ if(isPaid(c)){const x=split(c);return h+`<div><h2>Pagamento confirmado</h2><div class="big" style="margin:12px 0">${brl(x.total)}</div><dl><div><dt>Paciente</dt><dd>${esc(c.nome)}</dd></div><div><dt>Forma</dt><dd>${c.pay.m==='pix'?'Pix':'Cartão em '+c.pay.n+'x'}</dd></div><div><dt>Data</dt><dd>${when(c.pay.at)}</dd></div></dl><p class="note">O consultório vai combinar a data com você.</p></div>`}
+ if(pay.n>c.parc)pay.n=1;const x=split(c,pay.m,pay.n);
+ return h+`<div><p>Olá, ${esc(c.nome.split(' ')[0])}. Confira sua proposta.</p><div class="big" style="margin-top:12px">${brl(x.total)}</div>${c.disc?`<small><s>${brl(c.valor)}</s>, desconto de ${pct(c.disc)}</small>`:''}${x.pat?`<br><small>Inclui ${brl(x.fee)} de taxa do cartão</small>`:''}
+ <h3 style="margin-top:18px">Está incluso</h3><ul class="inc">${c.inc.split('\n').filter(Boolean).map(i=>`<li>${esc(i)}</li>`).join('')}</ul>
+ <h3 style="margin-top:18px">Como quer pagar?</h3><label class="opt"><input type="radio" name="m" id="m-pix" value="pix" ${pay.m==='pix'?'checked':''}><span>Pix<small>À vista</small></span></label><label class="opt"><input type="radio" name="m" id="m-cartao" value="cartao" ${pay.m==='cartao'?'checked':''}><span>Cartão de crédito<small>${c.parc>1?'Até '+c.parc+'x':'À vista'}</small></span></label>
+ ${pay.m==='cartao'?`<label style="margin-top:12px">Parcelas<select id="parc">${Array.from({length:c.parc},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===pay.n?'selected':''}>${n}x de ${brl(Math.round(split(c,'cartao',n).total/n))}</option>`).join('')}</select></label>`:''}
+ <label class="chk" style="margin-top:16px"><input type="checkbox" id="terms" ${pay.ok?'checked':''}><span>Li o que está incluso e aceito a proposta.</span></label>${btn('pay','Simular pagamento','pri',pay.ok?'':'disabled')}<p style="margin-top:12px"><small>Válida até ${date(c.exp)}. Dúvidas sobre o procedimento? Fale com ${doc(c).n}.</small></p></div>`}
+function draw(){
+ const a=document.activeElement,id=a?.id,pos=id==='q'?a.selectionStart:null,v=view();
+ const n={medico:S.cs.filter(c=>c.req?.s==='aberto'&&['nova','contato'].includes(st(c))).length,seller:S.cs.filter(c=>st(c)==='nova').length};
+ $('nav').innerHTML=[['medico','Profissional'],['seller','Seller'],['paciente','Paciente']].map(([k,t])=>`<a href="#${k}" ${v===k?'aria-current="page"':''}>${t}${n[k]?`<i>${n[k]}</i>`:''}</a>`).join('');
+ $('app').innerHTML={medico:doctor,seller,paciente:patient}[v]()+'<p style="margin-top:36px"><small>Protótipo com pessoas, valores e taxas fictícios. As alterações ficam só neste navegador.</small></p>';
+ if(id&&$(id)){$(id).focus({preventScroll:true});if(pos!==null)$(id).setSelectionRange(pos,pos)}save()}
+const act=(t,f)=>{undo=JSON.stringify(S);f();draw();toast(t,true)};
+const A={
+ reset(){act('Dados reiniciados',()=>{S=seed()})},
+ undo(){if(undo){S=JSON.parse(undo);undo=null;$('toast').hidden=true;draw()}},
+ sel(c,b){const v=view();S.sel[v]=+b.dataset.id;S.open[v]=true;draw();if(innerWidth<861)scrollTo(0,0)},
+ back(){S.open[view()]=false;draw()},
+ new(){if(S.form!=='new')S.form='new';S.draft=S.draft.editing?blank():S.draft;draw();scrollTo(0,0)},
+ closeform(){S.form=null;draw()},
+ edit(c){S.form=c.id;S.draft={editing:1,nome:c.nome,tel:c.tel,mail:c.mail,proc:c.proc,inc:c.inc,valor:(c.valor/100).toLocaleString('pt-BR',{minimumFractionDigits:2}),max:String(c.max).replace('.',','),parc:String(c.parc),fee:c.fee,ok:true};draw();scrollTo(0,0)},
+ cancel(c){act('Cobrança cancelada',()=>{c.st='cancelada';log(c,'Cobrança cancelada pelo profissional')})},
+ refund(c){act('Reembolso simulado',()=>{c.st='reembolsada';log(c,'Pagamento reembolsado e comissão cancelada')})},
+ done(c){act('Procedimento realizado. Comissão liberada',()=>{c.st='realizada';log(c,'Procedimento realizado')})},
+ approve(c){act('Desconto aprovado',()=>{c.req.s='aprovado';log(c,`Desconto de até ${pct(c.req.p)} aprovado`)})},
+ deny(c){act('Pedido negado',()=>{c.req.s='negado';log(c,`Desconto de ${pct(c.req.p)} negado`)})},
+ ask(c){const p=num($('ask').value);if(!(p>lim(c)&&p<=100))return toast(`Informe um desconto acima de ${pct(lim(c))} e até 100%`);act('Pedido enviado ao profissional',()=>{c.req={p,s:'aberto'};log(c,`Seller pediu desconto de ${pct(p)}`)})},
+ contact(c){act('Contato registrado',()=>{c.st='contato';log(c,'Primeiro contato registrado')})},
+ link(c){act('Link gerado, válido por 7 dias',()=>{c.st='link';c.exp=Date.now()+7*DAY;if(c.req?.s==='aberto')c.req=null;log(c,`Link gerado: ${brl(price(c))}`)})},
+ refuse(c){act('Cobrança recusada',()=>{c.st='recusada';log(c,'Paciente recusou a proposta')})},
+ reopen(c){act('Negociação reaberta. O link anterior não vale mais',()=>{c.st='contato';c.exp=null;log(c,'Negociação reaberta')})},
+ note(c){const t=$('note').value.trim();if(!t)return toast('Escreva a anotação antes de salvar');act('Anotação salva',()=>log(c,t))},
+ async copy(c){try{await navigator.clipboard.writeText(message(c));toast('Mensagem copiada')}catch{toast('Não foi possível copiar. Selecione o texto da mensagem')}},
+ seepat(c){S.pat=c.id;pay={m:'pix',n:1,ok:false};save();location.hash='paciente'},
+ pay(){const c=get(S.pat);if(st(c)!=='link'||!pay.ok)return draw();act('Pagamento simulado com sucesso',()=>{c.st='paga';c.pay={m:pay.m,n:pay.m==='pix'?1:pay.n,at:Date.now()};log(c,`Pago por ${pay.m==='pix'?'Pix':'cartão em '+pay.n+'x'}`)});pay={m:'pix',n:1,ok:false}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](get(S.sel[view()]),b)});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='q'){S.q=t.value;draw()}
+ else if(t.id.startsWith('v-')){S.draft[t.id.slice(2)]=t.type==='checkbox'?t.checked:t.value;save()}
+ else if(t.id==='disc'){const c=get(S.sel.seller);c.disc=+t.value;const x=split(c);$('lp').textContent=brl(x.p);$('lc').textContent=brl(x.com);$('ld').textContent=pct(c.disc);$('msg').textContent=message(c);save()}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='f')S.f=t.value;else if(t.id==='doc'){S.docId=t.value;S.open.medico=false}else if(t.id==='pat'){S.pat=+t.value;pay={m:'pix',n:1,ok:false}}else if(t.name==='m')pay.m=t.value;else if(t.id==='parc')pay.n=+t.value;else if(t.id==='terms')pay.ok=t.checked;else if(t.id!=='disc')return;draw()});
+document.addEventListener('submit',e=>{e.preventDefault();const v=S.draft,val=num(v.valor),max=num(v.max);
+ const er=!v.nome.trim()?['nome','Informe o nome do paciente.']:v.tel.replace(/\D/g,'').length<10?['tel','Informe o telefone com DDD.']:!/^\S+@\S+\.\S+$/.test(v.mail)?['mail','Informe um e-mail válido.']:!v.proc.trim()?['proc','Informe o procedimento.']:!v.inc.trim()?['inc','Liste pelo menos um item incluso.']:!(val>0)?['valor','Informe um valor maior que zero.']:!(max>=0&&max<=100)?['max','O desconto máximo deve ficar entre 0 e 100%.']:!v.ok?['ok','Confirme a autorização do paciente.']:null;
+ if(er){$('err').textContent=er[1];$('v-'+er[0]).focus();return}
+ const nw=S.form==='new',data={nome:v.nome.trim(),tel:v.tel.trim(),mail:v.mail.trim(),proc:v.proc.trim(),inc:v.inc.trim(),valor:Math.round(val*100),max,parc:+v.parc,fee:v.fee};
+ act(nw?'Cobrança enviada. O seller foi avisado':'Alterações salvas',()=>{
+  if(nw){const c={id:S.next++,doc:S.docId,...data,disc:0,com:DOCS.find(d=>d.id===S.docId).com,tax:TAX,st:'nova',req:null,at:Date.now(),exp:null,pay:null,log:[]};log(c,'Cobrança cadastrada');S.cs.push(c);S.sel.medico=S.sel.seller=c.id}
+  else{const c=get(S.form);Object.assign(c,data);c.disc=Math.min(c.disc,lim(c));log(c,'Cobrança editada pelo profissional')}
+  S.form=null;S.q=S.f='';S.open.medico=true;S.draft=blank()});scrollTo(0,0)});
+addEventListener('hashchange',()=>{$('toast').hidden=true;S.q=S.f='';draw();scrollTo(0,0)});
+draw();
+}
+</script></body></html>
