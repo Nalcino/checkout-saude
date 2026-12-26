@@ -1,0 +1,82 @@
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException
+
+from app.config import get_settings
+from app.controller import admin_controller, auth_controller, charge_controller
+from app.controller.deps import Db
+from app.controller.middleware import SecurityMiddleware
+from app.model.errors import AppError
+
+logger = logging.getLogger("app")
+
+MESSAGES = {
+    "missing": "é obrigatório",
+    "extra_forbidden": "não é um campo aceito",
+    "string_too_long": "é longo demais",
+    "string_too_short": "é curto demais",
+    "too_long": "é longo demais",
+    "too_short": "é curto demais",
+    "json_invalid": "o corpo não é um JSON válido",
+}
+
+
+def error_response(status: int, errors: list[dict]) -> JSONResponse:
+    return JSONResponse({"errors": errors}, status)
+
+
+def handle_app_error(_request: Request, error: AppError) -> JSONResponse:
+    return error_response(error.status, [{"field": error.field, "message": error.message}])
+
+
+def handle_validation(_request: Request, error: RequestValidationError) -> JSONResponse:
+    # O padrão do FastAPI devolve o valor recebido, o que exporia senhas e dados do paciente.
+    errors = []
+    for item in error.errors():
+        message = MESSAGES.get(item["type"], "valor inválido")
+        if item["type"] == "value_error" and type(item.get("ctx", {}).get("error")) is ValueError:
+            message = str(item["ctx"]["error"])
+        errors.append({"field": ".".join(map(str, item["loc"][1:])) or None, "message": message})
+    return error_response(400, errors)
+
+
+def handle_http(_request: Request, error: HTTPException) -> JSONResponse:
+    message = {404: "Rota não encontrada", 405: "Método não permitido"}.get(
+        error.status_code, "Requisição inválida"
+    )
+    return error_response(error.status_code, [{"field": None, "message": message}])
+
+
+def handle_unexpected(_request: Request, _error: Exception) -> JSONResponse:
+    return error_response(500, [{"field": None, "message": "Erro interno. Tente novamente"}])
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    # Em produção, a documentação interativa fica desligada.
+    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="Checkout Saúde", **(docs if settings.is_production else {}))
+    app.add_middleware(SecurityMiddleware, production=settings.is_production)
+    app.add_exception_handler(AppError, handle_app_error)
+    app.add_exception_handler(RequestValidationError, handle_validation)
+    app.add_exception_handler(HTTPException, handle_http)
+    app.add_exception_handler(Exception, handle_unexpected)
+    app.include_router(auth_controller.router)
+    app.include_router(admin_controller.router)
+    app.include_router(charge_controller.router)
+
+    @app.get("/health", tags=["Operação"])
+    def health(db: Db) -> JSONResponse:
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            logger.exception("Banco inacessível")
+            return JSONResponse({"status": "indisponível"}, 503)
+        return JSONResponse({"status": "ok"})
+
+    return app

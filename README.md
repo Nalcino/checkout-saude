@@ -1,7 +1,43 @@
 # Checkout para profissionais de saúde
 
-Protótipo navegável de um checkout assistido para médicos e dentistas, com três visões: profissional, seller e paciente.
+Checkout assistido para médicos e dentistas: o profissional cadastra a cobrança, o seller negocia dentro do limite e o paciente paga.
 
-Pessoas, valores, taxas e pagamentos são fictícios. Os dados ficam só no navegador de quem abre. Não cadastre pacientes reais.
+**API** em Python (FastAPI) · **banco** PostgreSQL · **tela** em Angular (próxima etapa)
 
-Para usar localmente, abra `index.html` no navegador.
+`index.html` é o [protótipo navegável](https://nalcino.github.io/checkout-saude/), com dados fictícios. Ele fica na raiz porque o GitHub Pages o publica a partir da `main`.
+
+## Como rodar
+
+Só é preciso ter Docker com Compose:
+
+```bash
+make up
+make admin name="Ana" email=ana@exemplo.com
+```
+
+O segundo comando mostra um convite de uso único. Use-o em `POST /auth/accept-invite` para definir a senha. A API fica em http://localhost:8000 e a documentação interativa em http://localhost:8000/docs.
+
+Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: checkout`.
+
+## Como testar
+
+`make test` roda os testes contra um PostgreSQL real (requer [uv](https://docs.astral.sh/uv/) e Docker). `make help` lista os demais comandos.
+
+## Estrutura
+
+```
+├── api/
+│   ├── app/
+│   │   ├── controller/   # HTTP: rotas, contratos de entrada e saída, permissões
+│   │   ├── service/      # regras de negócio
+│   │   ├── repository/   # acesso ao banco
+│   │   └── model/        # tabelas e erros
+│   ├── migrations/       # evolução do banco (Alembic)
+│   └── tests/            # testes, separados por camada
+├── infra/postgres/       # criação do usuário restrito da API
+└── docs/arquitetura.md   # decisões, segurança e o que falta para produção
+```
+
+## Branches
+
+`develop` recebe o desenvolvimento. `main` é produção: só recebe pull request da `develop` com o CI verde.

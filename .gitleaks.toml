@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Chave de desenvolvimento, pública e recusada em produção (api/app/config.py)"
+regexes = ['''ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=''']
