@@ -1,5 +1,5 @@
 # Etapa 1: compila o Angular em arquivos estáticos.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
