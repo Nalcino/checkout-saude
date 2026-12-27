@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+    # O PR de versão já traz os testes do push na develop. Como quem o abre é o CI, uma segunda
+    # rodada ficaria parada, esperando aprovação.
+    branches-ignore: [main]
 
 permissions:
   contents: read
