@@ -27,12 +27,30 @@ O filtro do banco protege contra erro de programação. Ele não protege se algu
 
 **Ao criar uma tabela com dados de clínica:** inclua `organization_id`, ative o RLS e use a política `organization_id IN (SELECT id FROM organizations)`. Um teste falha se a tabela ficar sem política.
 
+Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, por exemplo, uma oportunidade de uma clínica apontando para o contato de outra.
+
+## Contatos e busca
+
+- **Telefone e e-mail** são achados por um índice HMAC (`SEARCH_KEY`), sem decifrar nada. O índice inclui a clínica, então o mesmo telefone em duas clínicas não pode ser cruzado.
+- **Nome** é procurado decifrando os nomes da clínica na API, porque o banco não lê texto cifrado. Serve para dezenas de milhares de contatos por clínica; acima disso, precisa de outra solução.
+- **A busca vai no corpo da requisição**, para dados pessoais não aparecerem em logs de acesso.
+- **O telefone é único por clínica.** Trocar a `SEARCH_KEY` exige recalcular os índices.
+
+## Funis e oportunidades
+
+- Toda clínica nova começa com três funis e motivos de perda, todos editáveis pela gestão.
+- Chegar a uma etapa de ganho fecha a oportunidade. Uma perda exige motivo e guarda a etapa em que aconteceu.
+- Uma etapa só sai do funil sem oportunidades abertas. Ela fica inativa, para preservar o histórico.
+- Ao mover, a tela informa a etapa de origem. Se outra pessoa já moveu o card, a API responde `409` em vez de sobrescrever.
+- O operador vê o funil inteiro da clínica, mas só altera o que é dele ou está sem responsável. Alterar um sem responsável é assumi-lo.
+- `opportunity_events` só cresce, e é a base dos indicadores de conversão.
+
 ## Outras proteções
 
 | Risco | Proteção |
 |---|---|
 | Gestor assumir a conta de um superadministrador | Cada perfil só alcança os que pode gerenciar; o restante responde `404`. |
-| Vazamento do banco | Senhas em Argon2id e tokens só como hash. Dados pessoais de contatos usarão `EncryptedText`. |
+| Vazamento do banco | Senhas em Argon2id e tokens só como hash. Nome, telefone, e-mail e título da oportunidade são cifrados pela aplicação. |
 | Adivinhar senhas | Bloqueio por 15 minutos: 5 erros por e-mail e IP, 30 por IP, 50 por e-mail. Resposta igual para e-mail inexistente. |
 | Roubo de sessão | Cookie `HttpOnly`, `Secure` e `SameSite=Strict`. Expira com 1 h sem uso ou 12 h no total. |
 | Ação forjada por outro site (CSRF) | Cabeçalho obrigatório que outro site não consegue enviar, além do `SameSite`. |
@@ -51,7 +69,7 @@ O filtro do banco protege contra erro de programação. Ele não protege se algu
 ## Etapas do MVP
 
 - [x] 1. Clínicas, usuários e perfis, com isolamento
-- [ ] 2. Contatos, funis e oportunidades
+- [x] 2. Contatos, funis e oportunidades (API)
 - [ ] 3. Tarefas e histórico
 - [ ] 4. Importação por CSV e webhook de leads
 - [ ] 5. Dashboard básico

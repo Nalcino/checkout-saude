@@ -25,6 +25,7 @@ services:
     environment:
       ENVIRONMENT: development
       ENCRYPTION_KEYS: ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=
+      SEARCH_KEY: chave-de-busca-so-para-desenvolvimento
       DATABASE_URL: postgresql+psycopg://checkout_owner:local-owner@db/checkout
       MIGRATION_DATABASE_URL: postgresql+psycopg://checkout_owner:local-owner@db/checkout
     depends_on:
@@ -38,6 +39,7 @@ services:
     environment:
       ENVIRONMENT: development
       ENCRYPTION_KEYS: ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=
+      SEARCH_KEY: chave-de-busca-so-para-desenvolvimento
       DATABASE_URL: postgresql+psycopg://checkout_app:local-app@db/checkout
     read_only: true
     cap_drop: [ALL]

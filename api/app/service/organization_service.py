@@ -7,6 +7,7 @@ from app.model import Organization, User
 from app.model.errors import ConflictError, NotFoundError
 from app.repository.audit_repository import AuditRepository
 from app.repository.organization_repository import OrganizationRepository
+from app.service.pipeline_service import PipelineService
 
 
 class OrganizationService:
@@ -28,6 +29,8 @@ class OrganizationService:
     def create(self, actor: User, name: str) -> Organization:
         organization = Organization(id=uuid.uuid4(), name=name, active=True)
         self.db.add(organization)
+        self._flush()
+        PipelineService(self.db, organization.id).add_defaults()
         return self._save(actor, organization, "organization.created")
 
     def rename(self, actor: User, organization_id: uuid.UUID, name: str) -> Organization:
@@ -43,12 +46,14 @@ class OrganizationService:
         return self._save(actor, organization, action)
 
     def _save(self, actor: User, organization: Organization, action: str) -> Organization:
-        organization_id = organization.id
+        self._flush()
+        self.audit.add(action, actor_id=actor.id, target_id=organization.id)
+        self.db.commit()
+        return organization
+
+    def _flush(self) -> None:
         try:
             self.db.flush()
         except IntegrityError as error:
             self.db.rollback()
             raise ConflictError("Já existe uma clínica com este nome", "name") from error
-        self.audit.add(action, actor_id=actor.id, target_id=organization_id)
-        self.db.commit()
-        return organization

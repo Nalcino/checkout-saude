@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Callable
 from typing import Annotated
 
@@ -7,8 +8,9 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db, set_actor
 from app.model import Role, User
-from app.model.errors import ForbiddenError
+from app.model.errors import ConflictError, ForbiddenError
 from app.service.auth_service import AuthService
+from app.service.organization_service import OrganizationService
 from app.service.permissions import STAFF, sees_all_organizations
 
 Db = Annotated[Session, Depends(get_db)]
@@ -42,6 +44,25 @@ def require(*roles: Role) -> Callable[[User], User]:
 
 
 Staff = Annotated[User, Depends(require(*STAFF))]
+
+# Quem altera contatos e oportunidades. O cliente só consulta a própria clínica.
+Commercial = Annotated[User, Depends(require(*STAFF, Role.OPERATOR))]
+
+
+def tenant(organization_id: uuid.UUID, _user: CurrentUser, db: Db) -> uuid.UUID:
+    """Confere o acesso à clínica da URL antes de qualquer rota dela."""
+    return OrganizationService(db).get(organization_id).id
+
+
+def active_tenant(organization_id: uuid.UUID, _user: CurrentUser, db: Db) -> uuid.UUID:
+    organization = OrganizationService(db).get(organization_id)
+    if not organization.active:
+        raise ConflictError("A clínica está desativada")
+    return organization.id
+
+
+Tenant = Annotated[uuid.UUID, Depends(tenant)]
+ActiveTenant = Annotated[uuid.UUID, Depends(active_tenant)]
 
 
 def client_ip(request: Request) -> str:

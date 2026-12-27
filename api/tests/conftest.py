@@ -12,6 +12,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_APP_URL", "postgresql+psycopg://checkout_app:local-app@127.0.0.1/checkout_test"
 )
 os.environ["ENVIRONMENT"] = "development"
+os.environ["SEARCH_KEY"] = "chave-de-busca-so-para-desenvolvimento"
 os.environ["ENCRYPTION_KEYS"] = "ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE="
 
 import pytest
@@ -27,6 +28,7 @@ from app.database import get_session_factory, set_actor
 from app.main import create_app
 from app.model import Base, Organization, Role, User
 from app.service.auth_service import AuthService
+from app.service.pipeline_service import PipelineService
 from app.service.user_service import UserService
 
 # Argon2id com custo mínimo: o custo real deixaria a suíte lenta.
@@ -81,6 +83,8 @@ def make_organization(db):
         organization = Organization(name=name, active=True)
         as_staff(db)
         db.add(organization)
+        db.flush()
+        PipelineService(db, organization.id).add_defaults()
         db.commit()
         return organization
 

@@ -1,7 +1,9 @@
 """Senhas, tokens e cifragem. Nenhum outro módulo implementa criptografia."""
 
 import hashlib
+import hmac
 import secrets
+import uuid
 from functools import lru_cache
 
 from argon2 import PasswordHasher
@@ -47,3 +49,14 @@ def encrypt(value: str) -> str:
 
 def decrypt(value: str) -> str:
     return _fernet().decrypt(value.encode()).decode()
+
+
+def search_index(organization_id: uuid.UUID, field: str, value: str) -> str:
+    """Impressão digital para achar um valor cifrado por igualdade.
+
+    Inclui a clínica: o mesmo telefone em duas clínicas gera índices diferentes, então nem quem
+    lê o banco consegue cruzar os contatos delas.
+    """
+    message = f"{organization_id}:{field}:{value}".encode()
+    key = get_settings().search_key.get_secret_value().encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()

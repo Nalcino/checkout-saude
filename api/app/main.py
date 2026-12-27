@@ -8,7 +8,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
-from app.controller import auth_controller, organization_controller, user_controller
+from app.controller import (
+    auth_controller,
+    contact_controller,
+    opportunity_controller,
+    organization_controller,
+    pipeline_controller,
+    user_controller,
+)
 from app.controller.deps import Db
 from app.controller.middleware import SecurityMiddleware
 from app.model.errors import AppError
@@ -69,6 +76,9 @@ def create_app() -> FastAPI:
     app.include_router(auth_controller.router)
     app.include_router(organization_controller.router)
     app.include_router(user_controller.router)
+    app.include_router(contact_controller.router)
+    app.include_router(pipeline_controller.router)
+    app.include_router(opportunity_controller.router)
 
     @app.get("/health", tags=["Operação"])
     def health(db: Db) -> JSONResponse:

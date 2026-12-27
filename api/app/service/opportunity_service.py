@@ -1,0 +1,212 @@
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.model import Opportunity, OpportunityEvent, OpportunityStatus, Role, Stage, User
+from app.model.errors import ConflictError, ForbiddenError, InvalidError, NotFoundError
+from app.repository.contact_repository import ContactRepository
+from app.repository.opportunity_repository import (
+    Card,
+    EventRow,
+    OpportunityRepository,
+    StageTotal,
+)
+from app.repository.pipeline_repository import PipelineRepository
+from app.service.crm_rules import check_can_change, status_after_move
+
+CARDS_PER_STAGE = 50
+
+
+@dataclass(frozen=True)
+class BoardColumn:
+    stage: Stage
+    total: StageTotal
+    cards: list[Card]
+
+
+class OpportunityService:
+    def __init__(self, db: Session, organization_id: uuid.UUID):
+        self.db = db
+        self.organization_id = organization_id
+        self.opportunities = OpportunityRepository(db, organization_id)
+        self.pipelines = PipelineRepository(db, organization_id)
+        self.contacts = ContactRepository(db, organization_id)
+
+    def board(self, pipeline_id: uuid.UUID) -> list[BoardColumn]:
+        if not self.pipelines.get(pipeline_id):
+            raise NotFoundError("Funil não encontrado")
+        totals = self.opportunities.board_totals(pipeline_id)
+        cards = self.opportunities.board_cards(pipeline_id, CARDS_PER_STAGE)
+        return [
+            BoardColumn(
+                stage,
+                totals.get(stage.id, StageTotal(0, 0)),
+                [c for c in cards if c.opportunity.stage_id == stage.id],
+            )
+            for stage in self.pipelines.stages(pipeline_id)
+        ]
+
+    def list(
+        self, filters: dict[str, object], *, before: uuid.UUID | None, limit: int
+    ) -> "list[Card]":
+        cursor = self._card(before).opportunity if before else None
+        return self.opportunities.list(filters, before=cursor, limit=limit)
+
+    def view(self, opportunity_id: uuid.UUID) -> "tuple[Card, list[EventRow]]":
+        return self._card(opportunity_id), self.opportunities.events(opportunity_id)
+
+    def operators(self) -> "list[User]":
+        return self.opportunities.operators()
+
+    def create(
+        self,
+        actor: User,
+        *,
+        request_id: uuid.UUID,
+        contact_id: uuid.UUID,
+        pipeline_id: uuid.UUID,
+        title: str,
+        value_cents: int | None,
+    ) -> Card:
+        """Entra na primeira etapa. Criada por um operador, já fica com ele."""
+        if not self.contacts.get(contact_id):
+            raise InvalidError("Contato não encontrado", "contact_id")
+        first = self._active_stages(pipeline_id)[0]
+        now = datetime.now(UTC)
+        opportunity = Opportunity(
+            id=uuid.uuid4(),
+            request_id=request_id,
+            organization_id=self.organization_id,
+            contact_id=contact_id,
+            pipeline_id=pipeline_id,
+            stage_id=first.id,
+            owner_id=actor.id if actor.role == Role.OPERATOR else None,
+            title=title,
+            value_cents=value_cents,
+            status=OpportunityStatus.OPEN,
+            created_at=now,
+            stage_changed_at=now,
+        )
+        self.db.add(opportunity)
+        try:
+            self.db.flush()
+        except IntegrityError as error:
+            self.db.rollback()
+            raise ConflictError("Esta oportunidade já foi enviada", "request_id") from error
+        return self._save(actor, opportunity, "created", to_stage=first.id)
+
+    def edit(
+        self, actor: User, opportunity_id: uuid.UUID, *, title: str, value_cents: int | None
+    ) -> Card:
+        opportunity = self._change(actor, opportunity_id)
+        opportunity.title, opportunity.value_cents = title, value_cents
+        return self._save(actor, opportunity, "edited")
+
+    def move(
+        self,
+        actor: User,
+        opportunity_id: uuid.UUID,
+        *,
+        from_stage_id: uuid.UUID,
+        to_stage_id: uuid.UUID,
+    ) -> Card:
+        opportunity = self._change(actor, opportunity_id)
+        # A tela diz de onde o card saiu: se outra pessoa já o moveu, nada é sobrescrito.
+        if opportunity.stage_id != from_stage_id:
+            raise ConflictError("Outra pessoa já moveu esta oportunidade. Atualize a tela")
+        if to_stage_id == from_stage_id:
+            return self._card(opportunity_id)
+        stages = {s.id: s for s in self._active_stages(opportunity.pipeline_id)}
+        target = stages.get(to_stage_id)
+        if not target:
+            raise InvalidError("Etapa não encontrada neste funil", "to_stage_id")
+        now = datetime.now(UTC)
+        opportunity.status = status_after_move(opportunity.status, target.won)
+        opportunity.closed_at = now if target.won else None
+        opportunity.stage_id, opportunity.stage_changed_at = target.id, now
+        kind = "won" if target.won else "moved"
+        return self._save(actor, opportunity, kind, from_stage=from_stage_id, to_stage=target.id)
+
+    def lose(self, actor: User, opportunity_id: uuid.UUID, loss_reason_id: uuid.UUID) -> Card:
+        """Mantém a etapa em que se perdeu, para mostrar onde o funil vaza."""
+        opportunity = self._change(actor, opportunity_id)
+        if opportunity.status != OpportunityStatus.OPEN:
+            raise ConflictError("Só uma oportunidade aberta pode ser perdida")
+        reason = self.pipelines.loss_reason(loss_reason_id)
+        if not reason or not reason.active:
+            raise InvalidError("Motivo não encontrado", "loss_reason_id")
+        opportunity.status = OpportunityStatus.LOST
+        opportunity.loss_reason_id = reason.id
+        opportunity.closed_at = datetime.now(UTC)
+        return self._save(actor, opportunity, "lost", from_stage=opportunity.stage_id)
+
+    def reopen(self, actor: User, opportunity_id: uuid.UUID) -> Card:
+        opportunity = self._change(actor, opportunity_id)
+        if opportunity.status != OpportunityStatus.LOST:
+            raise ConflictError("Só uma oportunidade perdida pode ser reaberta")
+        stages = self._active_stages(opportunity.pipeline_id)
+        if opportunity.stage_id not in {s.id for s in stages if not s.won}:
+            opportunity.stage_id = stages[0].id  # a etapa antiga foi removida do funil
+        opportunity.status = OpportunityStatus.OPEN
+        opportunity.loss_reason_id = opportunity.closed_at = None
+        opportunity.stage_changed_at = datetime.now(UTC)
+        return self._save(actor, opportunity, "reopened", to_stage=opportunity.stage_id)
+
+    def set_owner(self, actor: User, opportunity_id: uuid.UUID, owner_id: uuid.UUID | None) -> Card:
+        """A gestão distribui. O operador só pega uma sem dono ou devolve a própria."""
+        opportunity = self._change(actor, opportunity_id, claim=False)
+        if actor.role == Role.OPERATOR:
+            if owner_id not in (None, actor.id):
+                raise ForbiddenError("Só a gestão atribui a outra pessoa")
+        elif owner_id and owner_id not in {u.id for u in self.opportunities.operators()}:
+            raise InvalidError("Escolha um operador ativo desta clínica", "owner_id")
+        opportunity.owner_id = owner_id
+        return self._save(actor, opportunity, "owner_changed")
+
+    def _card(self, opportunity_id: uuid.UUID) -> Card:
+        card = self.opportunities.card(opportunity_id)
+        if not card:
+            raise NotFoundError("Oportunidade não encontrada")
+        return card
+
+    def _change(self, actor: User, opportunity_id: uuid.UUID, *, claim: bool = True) -> Opportunity:
+        opportunity = self.opportunities.get_locked(opportunity_id)
+        if not opportunity:
+            raise NotFoundError("Oportunidade não encontrada")
+        check_can_change(actor.id, actor.role, opportunity.owner_id)
+        # Mexer em uma oportunidade sem dono é assumi-la.
+        if claim and actor.role == Role.OPERATOR:
+            opportunity.owner_id = actor.id
+        return opportunity
+
+    def _active_stages(self, pipeline_id: uuid.UUID) -> "list[Stage]":
+        pipeline = self.pipelines.get_locked(pipeline_id, shared=True)
+        if not pipeline or not pipeline.active:
+            raise InvalidError("Funil não encontrado ou desativado", "pipeline_id")
+        return self.pipelines.stages(pipeline_id)
+
+    def _save(
+        self,
+        actor: User,
+        opportunity: Opportunity,
+        kind: str,
+        *,
+        from_stage: uuid.UUID | None = None,
+        to_stage: uuid.UUID | None = None,
+    ) -> Card:
+        self.db.flush()
+        self.db.add(
+            OpportunityEvent(
+                organization_id=self.organization_id,
+                opportunity_id=opportunity.id,
+                actor_id=actor.id,
+                kind=kind,
+                from_stage_id=from_stage,
+                to_stage_id=to_stage,
+            )
+        )
+        self.db.commit()
+        return self._card(opportunity.id)

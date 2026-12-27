@@ -1,3 +1,4 @@
+import re
 import uuid
 
 import pytest
@@ -88,9 +89,8 @@ def test_every_route_requires_login_except_the_known_public_ones(app, client):
     for path, methods in app.openapi()["paths"].items():
         if path in public:
             continue
-        real = path.replace("{user_id}", str(uuid.uuid4()))
-        real = real.replace("{organization_id}", str(uuid.uuid4()))
+        real = re.sub(r"{\w+}", str(uuid.uuid4()), path)
         for method in methods:
             assert client.request(method.upper(), real).status_code == 401, (method, path)
             checked += 1
-    assert checked == 13
+    assert checked == 34
