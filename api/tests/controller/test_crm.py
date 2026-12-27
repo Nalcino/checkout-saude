@@ -143,6 +143,23 @@ def test_staff_assigns_only_operators_of_the_organization(world, funnel, card):
     assert world.both_operator.put(url, json={"owner_id": ids["operador"]}).status_code == 403
 
 
+def test_history_tells_who_owned_it_and_what_changed(world, funnel, card):
+    url = f"{funnel.url}/opportunities/{card['id']}"
+    ids = {o["name"]: o["id"] for o in world.manager.get(f"{funnel.url}/operators").json()}
+    for owner in ("ambas", "ambas", None):  # repetir não gera outro registro
+        body = {"owner_id": ids.get(owner)}
+        assert world.manager.put(f"{url}/owner", json=body).status_code == 200
+    body = {"title": card["title"], "value_cents": 123_456_789}
+    edited = world.both_operator.put(url, json=body).json()
+    assert (edited["value_cents"], edited["owner_name"]) == (123_456_789, "ambas")
+    history = world.manager.get(url).json()["history"]
+    assert [(e["kind"], e["note"]) for e in history[:-1]] == [
+        ("edited", "Valor: de R$ 4.800,00 para R$ 1.234.567,89"),
+        ("owner_changed", "De ambas para ninguém"),
+        ("owner_changed", "De operador para ambas"),
+    ]
+
+
 def test_repeated_submission_does_not_duplicate(world, funnel):
     body = funnel.body()
     url = f"{funnel.url}/opportunities"
@@ -170,6 +187,26 @@ def test_editing_a_pipeline(world, funnel, card):
     assert put([*stages[:1], *stages[:1]]).status_code == 400
     assert put([{"id": str(uuid.uuid4()), "name": "Falsa"}]).status_code == 400
     assert put([stages[0] | {"won": True}, *stages[2:]]).status_code == 400
+
+
+def test_a_stale_pipeline_edit_does_not_erase_the_other_one(world, funnel):
+    url = f"{funnel.url}/pipelines/{funnel.id}"
+    stages = [{k: s[k] for k in ("id", "name", "won")} for s in funnel.stages]
+    opened = {"name": funnel.name, "stages": stages}
+
+    def put(client, stages, seen, name=funnel.name):
+        body = {"name": name, "active": True, "stages": stages, "seen": seen}
+        return client.put(url, json=body)
+
+    added = [*stages[:-1], {"name": "Retorno"}, stages[-1]]
+    saved = put(world.manager, added, opened)
+    assert saved.status_code == 200
+    # A segunda pessoa abriu antes: sem o aviso, "Retorno" seria removida.
+    assert put(world.superadmin, stages, opened, "Outro").status_code == 409
+    current = world.manager.get(f"{funnel.url}/pipelines").json()[0]
+    assert "Retorno" in [s["name"] for s in current["stages"]]
+    again = {"name": current["name"], "stages": current["stages"]}
+    assert put(world.superadmin, stages, again, "Outro").json()["name"] == "Outro"
 
 
 def test_only_staff_configures_the_organization(world, funnel):

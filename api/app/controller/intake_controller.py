@@ -12,6 +12,7 @@ from app.controller.schemas import (
     ImportIn,
     ImportRow,
     LeadIn,
+    LeadOwnersIn,
     LeadSourceCreatedOut,
     LeadSourceIn,
     LeadSourceOut,
@@ -23,6 +24,17 @@ from app.service.intake_service import IntakeService, Lead
 from app.service.lead_source_service import LeadSourceService, authenticate
 
 router = APIRouter(tags=["Entrada de leads"])
+
+
+def _out(service: LeadSourceService, source: LeadSource) -> LeadSourceOut:
+    return LeadSourceOut(
+        id=source.id,
+        name=source.name,
+        pipeline_id=source.pipeline_id,
+        active=source.active,
+        last_received_at=source.last_received_at,
+        owner_ids=service.owner_ids(source),
+    )
 
 
 def _row(raw: dict) -> Lead | str:
@@ -41,6 +53,7 @@ def import_contacts(
         user,
         pipeline_id=body.pipeline_id,
         source=body.source,
+        owner_ids=body.owner_ids,
         rows=[_row(raw) for raw in body.rows],
     )
     return [RowResultOut.model_validate(r) for r in results]
@@ -48,23 +61,33 @@ def import_contacts(
 
 @router.get("/organizations/{organization_id}/lead-sources")
 def list_lead_sources(organization: Tenant, _user: Staff, db: Db) -> list[LeadSourceOut]:
-    return [LeadSourceOut.model_validate(s) for s in LeadSourceService(db, organization).list()]
+    service = LeadSourceService(db, organization)
+    return [_out(service, source) for source in service.list()]
 
 
 @router.post("/organizations/{organization_id}/lead-sources", status_code=201)
 def create_lead_source(
     organization: ActiveTenant, body: LeadSourceIn, user: Staff, db: Db
 ) -> LeadSourceCreatedOut:
-    source, token = LeadSourceService(db, organization).create(user, **body.model_dump())
-    return LeadSourceCreatedOut(source=LeadSourceOut.model_validate(source), token=token)
+    service = LeadSourceService(db, organization)
+    source, token = service.create(user, **body.model_dump())
+    return LeadSourceCreatedOut(source=_out(service, source), token=token)
 
 
 @router.put("/organizations/{organization_id}/lead-sources/{source_id}/active")
 def set_lead_source_active(
     organization: Tenant, source_id: uuid.UUID, body: ActiveIn, user: Staff, db: Db
 ) -> LeadSourceOut:
-    source = LeadSourceService(db, organization).set_active(user, source_id, body.active)
-    return LeadSourceOut.model_validate(source)
+    service = LeadSourceService(db, organization)
+    return _out(service, service.set_active(user, source_id, body.active))
+
+
+@router.put("/organizations/{organization_id}/lead-sources/{source_id}/owners")
+def set_lead_source_owners(
+    organization: ActiveTenant, source_id: uuid.UUID, body: LeadOwnersIn, user: Staff, db: Db
+) -> LeadSourceOut:
+    service = LeadSourceService(db, organization)
+    return _out(service, service.set_owners(user, source_id, body.owner_ids))
 
 
 @router.post("/organizations/{organization_id}/lead-sources/{source_id}/token", status_code=201)

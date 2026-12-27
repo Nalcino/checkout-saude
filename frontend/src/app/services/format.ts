@@ -16,6 +16,16 @@ export function money(cents: number): string {
   });
 }
 
+/** Inteiro com separador de milhar. */
+export function whole(value: number): string {
+  return value.toLocaleString('pt-BR');
+}
+
+/** Centavos no formato que parseMoney lê: "1.500,00". Vazio quando não há valor. */
+export function moneyInput(cents: number | null): string {
+  return cents === null ? '' : (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+}
+
 /**
  * Lê "1.500,50" ou "1500". Devolve null para vazio e undefined para um texto ambíguo:
  * "1500.50" não pode virar R$ 150.050.

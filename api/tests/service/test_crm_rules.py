@@ -6,6 +6,7 @@ from app.model.errors import ConflictError, ForbiddenError
 from app.service.crm_rules import (
     DEFAULT_PIPELINES,
     check_can_change,
+    describe_edit,
     normalize,
     stages_error,
     status_after_move,
@@ -51,3 +52,11 @@ def test_stage_rules():
 
 def test_normalize():
     assert normalize("José ÂNGELO") == "jose angelo"
+
+
+def test_edit_is_described_for_the_history():
+    assert describe_edit(("Implante", 5), ("Implante", 5)) is None
+    assert describe_edit(("Implante", None), ("Canal", 0)) == (
+        "Interesse: de Implante para Canal\nValor: de a definir para R$ 0,00"
+    )
+    assert describe_edit(("x", 5), ("x", None)) == "Valor: de R$ 0,05 para a definir"

@@ -9,6 +9,7 @@ from app.model import LeadSource, User
 from app.model.errors import ConflictError, InvalidError, NotFoundError, UnauthenticatedError
 from app.repository.audit_repository import AuditRepository
 from app.repository.lead_source_repository import LeadSourceRepository, by_token
+from app.repository.opportunity_repository import OpportunityRepository
 from app.repository.organization_repository import OrganizationRepository
 from app.repository.pipeline_repository import PipelineRepository
 
@@ -18,15 +19,22 @@ class LeadSourceService:
         self.db = db
         self.organization_id = organization_id
         self.sources = LeadSourceRepository(db, organization_id)
+        self.opportunities = OpportunityRepository(db, organization_id)
         self.pipelines = PipelineRepository(db, organization_id)
         self.audit = AuditRepository(db)
 
     def list(self) -> "list[LeadSource]":
         return self.sources.list()
 
-    def create(self, actor: User, *, name: str, pipeline_id: uuid.UUID) -> tuple[LeadSource, str]:
+    def owner_ids(self, source: LeadSource) -> "list[uuid.UUID]":
+        return [user.id for _owner, user in self.sources.owners(source.id)]
+
+    def create(
+        self, actor: User, *, name: str, pipeline_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
+    ) -> tuple[LeadSource, str]:
         """Devolve o código em claro uma única vez: o banco guarda só o hash."""
         self._check_pipeline(pipeline_id)
+        check_owners(self.opportunities, owner_ids)
         token = security.new_token()
         source = LeadSource(
             id=uuid.uuid4(),
@@ -43,7 +51,17 @@ class LeadSourceService:
         except IntegrityError as error:
             self.db.rollback()
             raise ConflictError("Já existe uma integração com este nome", "name") from error
+        self.sources.set_owners(source.id, set(owner_ids))
         return self._save(actor, source, "lead_source.created"), token
+
+    def set_owners(
+        self, actor: User, source_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
+    ) -> LeadSource:
+        """Entre quem os próximos leads são divididos. Os que já entraram não mudam."""
+        source = self._get(source_id)
+        check_owners(self.opportunities, owner_ids)
+        self.sources.set_owners(source.id, set(owner_ids))
+        return self._save(actor, source, "lead_source.owners_set")
 
     def set_active(self, actor: User, source_id: uuid.UUID, active: bool) -> LeadSource:
         source = self._get(source_id)
@@ -77,6 +95,16 @@ class LeadSourceService:
         self.audit.add(action, actor_id=actor.id, target_id=source.id)
         self.db.commit()
         return source
+
+
+def check_owners(
+    opportunities: OpportunityRepository, owner_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, User]:
+    """Só operadores ativos da clínica recebem leads. Devolve os da clínica, por id."""
+    operators = {user.id: user for user in opportunities.operators()}
+    if not operators.keys() >= set(owner_ids):
+        raise InvalidError("Escolha operadores ativos desta clínica", "owner_ids")
+    return operators
 
 
 def authenticate(db: Session, token: str | None) -> LeadSource:

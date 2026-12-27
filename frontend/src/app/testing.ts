@@ -95,6 +95,10 @@ export async function serveBoard(
   http
     .expectOne('/api/organizations/a/loss-reasons')
     .flush([{ id: 'r1', name: 'Preço', active: true }]);
+  // Só a gestão pede esta lista.
+  http
+    .match('/api/organizations/a/operators')
+    .forEach((r) => r.flush([{ id: 'op2', name: 'Diego' }]));
   await serveRefresh(http, cards, tasks);
 }
 

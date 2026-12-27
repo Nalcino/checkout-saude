@@ -8,6 +8,10 @@ updates:
     directory: /api
     schedule: { interval: weekly }
     target-branch: develop
+    ignore:
+      # A versão do Python muda junto com o pyproject.toml e o uv.lock, à mão.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
@@ -16,7 +20,15 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     target-branch: develop
+    ignore:
+      # Cada versão do Angular aceita uma faixa do TypeScript: o "ng update" cuida dos dois.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker
     directory: /frontend
     schedule: { interval: weekly }
     target-branch: develop
+    ignore:
+      # A versão principal do Node muda junto com a do CI, à mão.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

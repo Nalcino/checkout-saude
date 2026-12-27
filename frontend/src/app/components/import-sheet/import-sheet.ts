@@ -7,7 +7,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Consent, Pipeline } from '../../models/crm.model';
+import { Consent, Operator, Pipeline } from '../../models/crm.model';
+import { OperatorPicker } from '../operator-picker/operator-picker';
 import { Action } from '../../services/action';
 import { CrmApi } from '../../services/crm-api';
 import { Line, decode, parseCsv } from '../../services/csv';
@@ -28,6 +29,7 @@ const NOTHING = { created: 0, linked: 0, skipped: 0 };
 
 @Component({
   selector: 'app-import-sheet',
+  imports: [OperatorPicker],
   templateUrl: './import-sheet.html',
   styleUrl: './import-sheet.css',
 })
@@ -36,6 +38,7 @@ export class ImportSheet {
   private readonly lifetime = inject(DestroyRef);
   readonly organizationId = input.required<string>();
   readonly pipelines = input.required<Pipeline[]>();
+  readonly operators = input.required<Operator[]>();
   protected readonly action = new Action();
   readonly running = this.action.busy;
 
@@ -50,6 +53,8 @@ export class ImportSheet {
   protected readonly pipelineId = linkedSignal(() => this.pipelines()[0]?.id ?? '');
   protected readonly source = signal('');
   protected readonly consent = signal<Consent>('unknown');
+
+  protected readonly owners = signal<string[]>([]);
 
   /** O que ainda falta enviar. Depois de uma falha, a importação continua daqui. */
   private readonly waiting = signal<ReadyRow[][] | null>(null);
@@ -115,6 +120,7 @@ export class ImportSheet {
         const results = await this.api.importRows(this.organizationId(), {
           pipeline_id: this.pipelineId(),
           source: this.source().trim(),
+          owner_ids: this.nextOwners(),
           rows: batch.map((ready) => ready.row),
         });
         const totals = { ...this.totals() };
@@ -129,6 +135,14 @@ export class ImportSheet {
       }
       return 'Importação concluída.';
     });
+  }
+
+  /** Cada lote começa por quem vem depois do último que recebeu, para a divisão ficar igual. */
+  private nextOwners(): string[] {
+    const owners = this.owners();
+    const { created, linked } = this.totals();
+    const turn = owners.length ? (created + linked) % owners.length : 0;
+    return [...owners.slice(turn), ...owners.slice(0, turn)];
   }
 
   protected discard(): void {

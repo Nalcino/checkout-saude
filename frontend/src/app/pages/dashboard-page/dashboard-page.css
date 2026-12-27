@@ -1,0 +1,164 @@
+main > header select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 600;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 28px;
+  background: var(--board);
+}
+
+.figures,
+.grid {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0;
+}
+
+.figures {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.figures > div {
+  padding: 18px 20px;
+  /* A linha entre os números; a sobra das pontas fica escondida pelo contorno. */
+  box-shadow: 1px 1px 0 var(--line);
+}
+
+.figures dt {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.figures dd {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.hint,
+.figures .hint {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+section {
+  min-width: 0;
+  padding: 20px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+section > .hint {
+  margin-bottom: 14px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 9px 0 9px 16px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+thead th,
+thead td {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+.bars th:first-child {
+  width: 38%;
+}
+
+.bars td:nth-child(2) {
+  width: 38%;
+}
+
+.bars i {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--teal);
+}
+
+@media (max-width: 1000px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .content {
+    padding: 16px;
+  }
+
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figures > div {
+    padding: 14px;
+  }
+
+  .figures dd {
+    font-size: 24px;
+  }
+}

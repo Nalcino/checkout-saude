@@ -3,12 +3,13 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.model import LeadSource
+from app.model import LeadSource, LeadSourceOwner, Role, User
 
 
 class LeadSourceRepository:
     def __init__(self, db: Session, organization_id: uuid.UUID):
         self.db = db
+        self.organization_id = organization_id
         self._mine = select(LeadSource).where(LeadSource.organization_id == organization_id)
 
     def list(self) -> "list[LeadSource]":
@@ -22,6 +23,38 @@ class LeadSourceRepository:
         """Há uma integração ativa enviando leads para este funil?"""
         query = self._mine.where(LeadSource.pipeline_id == pipeline_id, LeadSource.active)
         return self.db.scalar(query.limit(1)) is not None
+
+    def owners(self, source_id: uuid.UUID) -> "list[tuple[LeadSourceOwner, User]]":
+        """Quem está na fila e pode receber, começando pelo próximo."""
+        query = (
+            select(LeadSourceOwner, User)
+            .join(User, User.id == LeadSourceOwner.user_id)
+            .where(
+                LeadSourceOwner.organization_id == self.organization_id,
+                LeadSourceOwner.source_id == source_id,
+                User.role == Role.OPERATOR,
+                User.active,
+            )
+            .order_by(LeadSourceOwner.last_assigned_at.asc().nulls_first(), User.name, User.id)
+        )
+        return [tuple(row) for row in self.db.execute(query)]
+
+    def set_owners(self, source_id: uuid.UUID, user_ids: set[uuid.UUID]) -> None:
+        """Quem já estava na fila mantém a vez."""
+        query = select(LeadSourceOwner).where(
+            LeadSourceOwner.organization_id == self.organization_id,
+            LeadSourceOwner.source_id == source_id,
+        )
+        current = {owner.user_id: owner for owner in self.db.scalars(query)}
+        for user_id in current.keys() - user_ids:
+            self.db.delete(current[user_id])
+        for user_id in user_ids - current.keys():
+            self.db.add(
+                LeadSourceOwner(
+                    source_id=source_id, user_id=user_id, organization_id=self.organization_id
+                )
+            )
+        self.db.flush()
 
 
 def by_token(db: Session, token_hash: str) -> LeadSource | None:

@@ -1,0 +1,32 @@
+<fieldset [disabled]="disabled()">
+  <legend>Dividir os leads novos entre</legend>
+  @if (operators().length > 1) {
+    <button type="button" (click)="toggleAll()">
+      {{ all() ? 'Desmarcar todos' : 'Marcar todos' }}
+    </button>
+  }
+  <div>
+    @for (option of operators(); track option.id) {
+      <label>
+        <input
+          #box
+          type="checkbox"
+          [checked]="chosen().includes(option.id)"
+          (change)="toggle(option.id, box.checked)"
+        />
+        {{ option.name }}
+      </label>
+    }
+  </div>
+  <p>
+    @if (!operators().length) {
+      Nenhum operador nesta clínica. Os leads entram sem responsável.
+    } @else if (!chosen().length) {
+      Ninguém marcado: os leads entram sem responsável, para um operador assumir.
+    } @else if (chosen().length === 1) {
+      Todos os leads novos vão para esta pessoa.
+    } @else {
+      Um para cada, em rodízio.
+    }
+  </p>
+</fieldset>

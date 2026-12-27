@@ -48,6 +48,25 @@ export interface Pipeline {
   stages: Stage[];
 }
 
+/** Etapa em edição. Sem id, é nova. */
+export interface StageDraft {
+  id?: string;
+  name: string;
+  won: boolean;
+}
+
+export interface PipelineChanges {
+  name?: string;
+  active?: boolean;
+  stages?: StageDraft[];
+}
+
+/** Quem pode ser responsável por uma oportunidade da clínica. */
+export interface Operator {
+  id: string;
+  name: string;
+}
+
 export interface LossReason {
   id: string;
   name: string;
@@ -69,6 +88,8 @@ export interface ImportRow {
 export interface ImportBatch {
   pipeline_id: string;
   source: string;
+  /** Dividem as oportunidades novas em rodízio, a partir do primeiro. */
+  owner_ids: string[];
   rows: ImportRow[];
 }
 
@@ -84,6 +105,7 @@ export interface LeadSource {
   pipeline_id: string;
   active: boolean;
   last_received_at: string | null;
+  owner_ids: string[];
 }
 
 export interface Contact {
@@ -165,4 +187,26 @@ export interface NewOpportunity {
   pipeline_id: string;
   title: string;
   value_cents: number | null;
+}
+
+export interface Sales {
+  count: number;
+  value_cents: number;
+  /** Vendas com valor preenchido, base do ticket médio. */
+  with_value: number;
+}
+
+export interface Dashboard {
+  leads: number;
+  previous_leads: number;
+  attended: number;
+  first_attendance_seconds: number | null;
+  sales: Sales;
+  previous_sales: Sales;
+  funnel: { name: string; won: boolean; leads: number }[];
+  /** Sem nome: cadastrado na tela. */
+  sources: { name: string | null; leads: number; won: number; value_cents: number }[];
+  losses: { reason: string; count: number }[];
+  /** Só para a gestão. Sem nome: sem responsável. */
+  operators: { name: string | null; open: number; won: number; value_cents: number }[] | null;
 }

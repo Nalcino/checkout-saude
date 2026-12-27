@@ -12,6 +12,8 @@ from app.model.errors import TooManyAttemptsError, UnauthenticatedError
 from app.repository.audit_repository import AuditRepository
 from app.repository.lead_source_repository import LeadSourceRepository
 from app.service.contact_service import ContactService
+from app.service.crm_rules import owner_note
+from app.service.lead_source_service import check_owners
 from app.service.opportunity_service import OpportunityService
 
 LEADS_PER_MINUTE = 120
@@ -58,12 +60,24 @@ class IntakeService:
         self.audit = AuditRepository(db)
 
     def import_rows(
-        self, actor: User, *, pipeline_id: uuid.UUID, source: str, rows: list[Lead | str]
+        self,
+        actor: User,
+        *,
+        pipeline_id: uuid.UUID,
+        source: str,
+        rows: list[Lead | str],
+        owner_ids: list[uuid.UUID],
     ) -> list[RowResult]:
-        """Cada linha é independente. As que chegam como texto já foram recusadas na validação."""
+        """Cada linha é independente. As que chegam como texto já foram recusadas na validação.
+
+        As oportunidades novas são divididas em rodízio, a partir do primeiro responsável.
+        """
         self._lock()
+        operators = check_owners(self.opportunities.opportunities, owner_ids)
+        owners = [operators[owner_id] for owner_id in owner_ids]
         stage = self.opportunities.active_stages(pipeline_id)[0]
-        results = []
+        results: list[RowResult] = []
+        added = 0
         for row in rows:
             if isinstance(row, str):
                 results.append(RowResult(Outcome.ERROR, row))
@@ -74,13 +88,16 @@ class IntakeService:
                     if self.opportunities.open_of(contact.id, pipeline_id):
                         results.append(RowResult(Outcome.SKIPPED))
                         continue
-                    self._card(row, contact, pipeline_id, stage.id, source, actor_id=actor.id)
+                    owner = owners[added % len(owners)] if owners else None
+                    self._card(
+                        row, contact, pipeline_id, stage.id, source, owner=owner, actor_id=actor.id
+                    )
+                added += 1
                 results.append(RowResult(Outcome.LINKED if known else Outcome.CREATED))
             except IntegrityError:
                 # Alguém cadastrou o mesmo telefone na tela neste instante.
                 message = "O contato acabou de ser cadastrado. Importe esta linha de novo"
                 results.append(RowResult(Outcome.ERROR, message))
-        added = sum(r.outcome in (Outcome.CREATED, Outcome.LINKED) for r in results)
         self.audit.add(
             "contact.imported",
             actor_id=actor.id,
@@ -108,7 +125,13 @@ class IntakeService:
         else:
             stage = self.opportunities.active_stages(source.pipeline_id)[0]
             self._card(
-                lead, contact, source.pipeline_id, stage.id, source.name, request_id=request_id
+                lead,
+                contact,
+                source.pipeline_id,
+                stage.id,
+                source.name,
+                owner=self._next_owner(source.id),
+                request_id=request_id,
             )
         self.audit.add("lead.received", actor_id=None, target_id=source.id)
         self.db.commit()
@@ -130,6 +153,15 @@ class IntakeService:
         source.window_count += 1
         source.last_received_at = now
 
+    def _next_owner(self, source_id: uuid.UUID) -> User | None:
+        """A vez passa para o próximo. Sem ninguém disponível, o lead entra sem responsável."""
+        queue = self.sources.owners(source_id)
+        if not queue:
+            return None
+        turn, user = queue[0]
+        turn.last_assigned_at = datetime.now(UTC)
+        return user
+
     def _contact(self, lead: Lead, origin: str) -> tuple[Contact, bool]:
         """O cadastro existente não é alterado, exceto pela autorização de contato."""
         found = self.contacts.find(phone=lead.phone, email=lead.email)
@@ -146,16 +178,16 @@ class IntakeService:
         stage_id: uuid.UUID,
         source: str,
         *,
+        owner: User | None,
         actor_id: uuid.UUID | None = None,
         request_id: uuid.UUID | None = None,
     ) -> None:
-        """Entra sem responsável, para um operador assumir."""
         opportunity = self.opportunities.add(
             request_id=uuid.uuid4(),
             contact_id=contact.id,
             pipeline_id=pipeline_id,
             stage_id=stage_id,
-            owner_id=None,
+            owner_id=owner.id if owner else None,
             title=lead.title or NO_TITLE,
             value_cents=lead.value_cents,
             source=source,
@@ -168,6 +200,13 @@ class IntakeService:
             note=lead.message,
             request_id=request_id,
         )
+        if owner:
+            self.opportunities.record(
+                opportunity.id,
+                "owner_changed",
+                actor_id=actor_id,
+                note=owner_note(None, owner.name),
+            )
 
     def _remind(self, opportunity: Opportunity, source: str) -> None:
         """Só o histórico passaria despercebido: a tarefa aparece no card."""

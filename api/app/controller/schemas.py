@@ -206,6 +206,9 @@ class PipelineIn(Input):
 
 class PipelineEditIn(PipelineIn):
     active: bool
+    seen: PipelineIn | None = Field(
+        default=None, description="O funil como a tela o abriu. Se alguém já o mudou, responde 409"
+    )
 
 
 class StageOut(Output):
@@ -368,6 +371,15 @@ class OperatorOut(Output):
 SourceName = Annotated[str, Field(max_length=80), AfterValidator(_clean)]
 
 
+def _unique(ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("não pode repetir")
+    return ids
+
+
+OwnerIds = Annotated[list[uuid.UUID], Field(max_length=50), AfterValidator(_unique)]
+
+
 class ImportRow(ContactIn):
     title: Name | None = None
     value_cents: Cents | None = None
@@ -377,6 +389,9 @@ class ImportRow(ContactIn):
 class ImportIn(Input):
     pipeline_id: uuid.UUID
     source: SourceName = Field(description="De onde vieram os contatos")
+    owner_ids: OwnerIds = Field(
+        default=[], description="Dividem as oportunidades novas em rodízio, nesta ordem"
+    )
     rows: list[dict[str, Any]] = Field(
         min_length=1, max_length=100, description="Conferidas uma a uma, no formato de ImportRow"
     )
@@ -390,6 +405,11 @@ class RowResultOut(Output):
 class LeadSourceIn(Input):
     name: SourceName
     pipeline_id: uuid.UUID
+    owner_ids: OwnerIds = []
+
+
+class LeadOwnersIn(Input):
+    owner_ids: OwnerIds
 
 
 class LeadSourceOut(Output):
@@ -398,6 +418,7 @@ class LeadSourceOut(Output):
     pipeline_id: uuid.UUID
     active: bool
     last_received_at: datetime | None
+    owner_ids: list[uuid.UUID] = Field(description="Quem recebe os leads. O primeiro é o próximo")
 
 
 class LeadTokenOut(BaseModel):
@@ -429,3 +450,50 @@ class LeadIn(ContactIn):
             message=self.message,
             consent=answers[self.consent],
         )
+
+
+# Indicadores
+
+
+class SalesOut(Output):
+    count: int
+    value_cents: int
+    with_value: int = Field(description="Vendas com valor preenchido, base do ticket médio")
+
+
+class StageReachOut(Output):
+    name: str
+    won: bool
+    leads: int = Field(description="Leads do período que chegaram a esta etapa ou passaram dela")
+
+
+class SourceRowOut(Output):
+    name: str | None = Field(description="Vazio para o que foi cadastrado na tela")
+    leads: int
+    won: int
+    value_cents: int
+
+
+class LossRowOut(Output):
+    reason: str
+    count: int
+
+
+class OperatorRowOut(Output):
+    name: str | None = Field(description="Vazio para o que está sem responsável")
+    open: int
+    won: int
+    value_cents: int
+
+
+class DashboardOut(Output):
+    leads: int
+    previous_leads: int
+    attended: int
+    first_attendance_seconds: int | None = Field(description="Mediana entre os já atendidos")
+    sales: SalesOut
+    previous_sales: SalesOut
+    funnel: list[StageReachOut]
+    sources: list[SourceRowOut]
+    losses: list[LossRowOut]
+    operators: list[OperatorRowOut] | None = Field(description="Só para a gestão")

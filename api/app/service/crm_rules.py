@@ -72,6 +72,38 @@ def merged_consent(current: str, incoming: str) -> str:
     return incoming
 
 
+def reached_by_stage(positions: list[int], furthest: dict[int, int], leads: int) -> list[int]:
+    """Leads que chegaram a cada etapa ou passaram dela, na ordem do funil.
+
+    Pular uma etapa conta como passar por ela. Todo lead chegou pelo menos à primeira, mesmo
+    que a etapa em que ele estava tenha saído do funil.
+    """
+    reached = [sum(n for at, n in furthest.items() if at >= position) for position in positions]
+    return [leads, *reached[1:]] if reached else []
+
+
+def money(cents: int | None) -> str:
+    if cents is None:
+        return "a definir"
+    whole = f"{cents // 100:,}".replace(",", ".")
+    return f"R$ {whole},{cents % 100:02}"
+
+
+def owner_note(before: str | None, after: str | None) -> str:
+    """O nome fica escrito: comissões dependem de saber quem respondia em cada momento."""
+    return f"De {before or 'ninguém'} para {after or 'ninguém'}"
+
+
+def describe_edit(before: tuple[str, int | None], after: tuple[str, int | None]) -> str | None:
+    """O que mudou no interesse e no valor, para o histórico. None se nada mudou."""
+    lines = []
+    if before[0] != after[0]:
+        lines.append(f"Interesse: de {before[0]} para {after[0]}")
+    if before[1] != after[1]:
+        lines.append(f"Valor: de {money(before[1])} para {money(after[1])}")
+    return "\n".join(lines) or None
+
+
 def normalize(value: str) -> str:
     """Sem acento e sem diferença entre maiúsculas: 'José' e 'jose' se encontram."""
     decomposed = unicodedata.normalize("NFD", value.casefold())

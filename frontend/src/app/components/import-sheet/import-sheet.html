@@ -93,6 +93,7 @@
       clínica puder demonstrar essa autorização.
     </p>
   }
+  <app-operator-picker [operators]="operators()" [(chosen)]="owners" />
   <div class="actions">
     <button class="primary" type="button" (click)="start()">Importar</button>
     <button class="secondary" type="button" (click)="discard()">Trocar arquivo</button>

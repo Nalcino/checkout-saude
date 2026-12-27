@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.controller import (
     auth_controller,
     contact_controller,
+    dashboard_controller,
     intake_controller,
     opportunity_controller,
     organization_controller,
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(opportunity_controller.router)
     app.include_router(task_controller.router)
     app.include_router(intake_controller.router)
+    app.include_router(dashboard_controller.router)
 
     @app.get("/health", tags=["Operação"])
     def health(db: Db) -> JSONResponse:

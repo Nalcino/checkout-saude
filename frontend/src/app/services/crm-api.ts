@@ -6,6 +6,7 @@ import {
   Column,
   Consent,
   Contact,
+  Dashboard,
   ImportBatch,
   Invite,
   LeadSource,
@@ -15,10 +16,13 @@ import {
   Opportunity,
   OpportunityDetail,
   NewTask,
+  Operator,
   Organization,
   PendingTask,
   Pipeline,
+  PipelineChanges,
   RowResult,
+  StageDraft,
   Task,
   User,
 } from '../models/crm.model';
@@ -50,6 +54,17 @@ export class CrmApi {
     this.put<Account>(`/users/${id}/active`, { active });
 
   pipelines = (org: string) => this.get<Pipeline[]>(`/organizations/${org}/pipelines`);
+  createPipeline = (org: string, name: string, stages: StageDraft[]) =>
+    this.post<Pipeline>(`/organizations/${org}/pipelines`, { name, stages });
+  /** `seen` é o funil como foi aberto: a API recusa se alguém o mudou nesse meio-tempo. */
+  editPipeline = (org: string, seen: Pipeline, changes: PipelineChanges) =>
+    this.put<Pipeline>(`/organizations/${org}/pipelines/${seen.id}`, {
+      name: seen.name,
+      active: seen.active,
+      stages: seen.stages,
+      ...changes,
+      seen: { name: seen.name, stages: seen.stages },
+    });
   lossReasons = (org: string) => this.get<LossReason[]>(`/organizations/${org}/loss-reasons`);
   board = (org: string, pipeline: string) =>
     this.get<Column[]>(`/organizations/${org}/pipelines/${pipeline}/board`);
@@ -71,15 +86,24 @@ export class CrmApi {
   importRows = (org: string, body: ImportBatch) =>
     this.post<RowResult[]>(`/organizations/${org}/imports`, body);
   leadSources = (org: string) => this.get<LeadSource[]>(`/organizations/${org}/lead-sources`);
-  createLeadSource = (org: string, name: string, pipeline_id: string) =>
+  createLeadSource = (org: string, name: string, pipeline_id: string, owner_ids: string[]) =>
     this.post<{ source: LeadSource; token: string }>(`/organizations/${org}/lead-sources`, {
       name,
       pipeline_id,
+      owner_ids,
     });
+  setLeadOwners = (org: string, id: string, owner_ids: string[]) =>
+    this.put<LeadSource>(`/organizations/${org}/lead-sources/${id}/owners`, { owner_ids });
   activateLeadSource = (org: string, id: string, active: boolean) =>
     this.put<LeadSource>(`/organizations/${org}/lead-sources/${id}/active`, { active });
   renewLeadToken = (org: string, id: string) =>
     this.post<{ token: string }>(`/organizations/${org}/lead-sources/${id}/token`, {});
+
+  dashboard = (org: string, pipeline: string, start: Date, end: Date) =>
+    this.get<Dashboard>(
+      `/organizations/${org}/pipelines/${pipeline}/dashboard` +
+        `?start=${start.toISOString()}&end=${end.toISOString()}`,
+    );
 
   opportunity = (org: string, id: string) =>
     this.get<OpportunityDetail>(`/organizations/${org}/opportunities/${id}`);
@@ -90,6 +114,11 @@ export class CrmApi {
       from_stage_id: from,
       to_stage_id: to,
     });
+  editOpportunity = (org: string, id: string, title: string, value_cents: number | null) =>
+    this.put<Opportunity>(`/organizations/${org}/opportunities/${id}`, { title, value_cents });
+  operators = (org: string) => this.get<Operator[]>(`/organizations/${org}/operators`);
+  setOwner = (org: string, id: string, owner_id: string | null) =>
+    this.put<Opportunity>(`/organizations/${org}/opportunities/${id}/owner`, { owner_id });
   lose = (org: string, id: string, reason: string) =>
     this.post<Opportunity>(`/organizations/${org}/opportunities/${id}/lose`, {
       loss_reason_id: reason,

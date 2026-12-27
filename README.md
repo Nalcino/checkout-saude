@@ -48,7 +48,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 │   ├── migrations/       # evolução do banco (Alembic)
 │   └── tests/            # testes, separados por camada
 ├── frontend/src/app/
-│   ├── pages/            # telas: entrar, convite, quadro, entrada de leads, clínicas e usuários
+│   ├── pages/            # telas: entrar, convite, quadro, indicadores, entrada de leads, funis, clínicas e usuários
 │   ├── components/       # partes do quadro
 │   ├── services/         # chamadas à API, sessão e estado do quadro
 │   └── models/           # formatos dos dados
@@ -59,3 +59,13 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 ## Branches
 
 `develop` recebe o desenvolvimento. `main` é produção: só recebe pull request da `develop` com o CI verde.
+
+Entregar uma versão:
+
+1. Faça push na `develop`. Se todos os testes passarem, o CI abre o pull request "Versão 0.N.0" para a `main`. Os pushes seguintes entram no mesmo pull request.
+2. Confira e faça o merge com **Create a merge commit**.
+3. Com os testes da `main` verdes, o CI cria a tag e a página da versão em Releases.
+
+O número do meio sobe a cada entrega. Para usar outro, como 0.2.1 em uma correção ou 1.0.0, edite o título do pull request antes do merge, mantendo o formato "Versão 1.0.0".
+
+Exige, uma vez, marcar no GitHub *Settings > Actions > General > Allow GitHub Actions to create and approve pull requests*.

@@ -16,7 +16,7 @@ from app.repository.opportunity_repository import (
 )
 from app.repository.pipeline_repository import PipelineRepository
 from app.repository.task_repository import TaskRepository
-from app.service.crm_rules import check_can_change, status_after_move
+from app.service.crm_rules import check_can_change, describe_edit, owner_note, status_after_move
 
 CARDS_PER_STAGE = 50
 
@@ -137,8 +137,11 @@ class OpportunityService:
         self, actor: User, opportunity_id: uuid.UUID, *, title: str, value_cents: int | None
     ) -> Card:
         opportunity = self.locked(actor, opportunity_id)
+        before = (opportunity.title, opportunity.value_cents)
         opportunity.title, opportunity.value_cents = title, value_cents
-        return self.save(actor, opportunity, "edited")
+        return self.save(
+            actor, opportunity, "edited", note=describe_edit(before, (title, value_cents))
+        )
 
     def move(
         self,
@@ -198,8 +201,14 @@ class OpportunityService:
                 raise ForbiddenError("Só a gestão atribui a outra pessoa")
         elif owner_id and owner_id not in {u.id for u in self.opportunities.operators()}:
             raise InvalidError("Escolha um operador ativo desta clínica", "owner_id")
+        before = self._card(opportunity_id)
+        if owner_id == opportunity.owner_id:
+            return before
         opportunity.owner_id = owner_id
-        return self.save(actor, opportunity, "owner_changed")
+        self.db.flush()
+        after = self._card(opportunity_id)
+        note = owner_note(before.owner_name, after.owner_name)
+        return self.save(actor, opportunity, "owner_changed", note=note)
 
     def add_note(self, actor: User, opportunity_id: uuid.UUID, text: str) -> Card:
         return self.save(actor, self.locked(actor, opportunity_id), "note", note=text)

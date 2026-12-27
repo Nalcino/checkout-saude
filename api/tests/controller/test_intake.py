@@ -90,6 +90,126 @@ def test_simultaneous_imports_do_not_duplicate(world, send, cards):
     assert len(cards()) == 20
 
 
+@pytest.fixture
+def operators(world, funnel):  # noqa: F811
+    found = world.manager.get(f"{funnel.url}/operators").json()
+    return {o["name"]: o["id"] for o in found}
+
+
+def test_import_is_divided_in_turns_and_skips_do_not_count(world, funnel, send, cards, operators):  # noqa: F811
+    turns = [operators["operador"], operators["ambas"]]
+    send(row("Já no funil", "11955550200"))
+    rows = [
+        row("A", "11955550201"),
+        row("Já no funil", "11955550200"),
+        row("Ruim", "1"),
+        row("B", "11955550202"),
+        row("C", "11955550203"),
+    ]
+    assert outcomes(send(*rows, owner_ids=turns)) == [
+        "created",
+        "skipped",
+        "error",
+        "created",
+        "created",
+    ]
+    owners = {c["contact_name"]: c["owner_name"] for c in cards()}
+    assert owners == {"Já no funil": None, "A": "operador", "B": "ambas", "C": "operador"}
+    [first] = [c for c in cards() if c["contact_name"] == "A"]
+    history = world.manager.get(f"{funnel.url}/opportunities/{first['id']}").json()["history"]
+    assert [(e["kind"], e["note"], e["actor_name"]) for e in history] == [
+        ("owner_changed", "De ninguém para operador", "gestora"),
+        ("created", None, "gestora"),
+    ]
+
+
+def test_leads_only_go_to_active_operators_of_the_organization(
+    world,
+    funnel,  # noqa: F811
+    send,
+    source,
+    operators,
+):
+    body = {"name": "De fora", "email": "fora@exemplo.com", "role": "operator"}
+    created = world.manager.post("/users", json=body | {"organization_ids": [str(world.pele.id)]})
+    outsider = created.json()["user"]["id"]
+    client = world.client.get("/auth/me").json()["id"]
+    manager = world.manager.get("/auth/me").json()["id"]
+    url = f"{funnel.url}/lead-sources"
+    mine = operators["operador"]
+    for ids in ([outsider], [client], [mine, manager], [mine, mine]):
+        assert send(row(), owner_ids=ids).status_code == 400
+        assert (
+            world.manager.put(
+                f"{url}/{source['source']['id']}/owners", json={"owner_ids": ids}
+            ).status_code
+            == 400
+        )
+        body = {"name": "Outra", "pipeline_id": funnel.id, "owner_ids": ids}
+        assert world.manager.post(url, json=body).status_code == 400
+    for user in (world.operator, world.client):
+        changed = user.put(f"{url}/{source['source']['id']}/owners", json={"owner_ids": []})
+        assert changed.status_code == 403
+
+
+def test_integration_takes_turns_and_ignores_who_left(
+    world,
+    funnel,  # noqa: F811
+    source,
+    lead,
+    cards,
+    operators,
+):
+    url = f"{funnel.url}/lead-sources/{source['source']['id']}/owners"
+
+    def turns(*names):
+        body = {"owner_ids": [operators[n] for n in names]}
+        response = world.manager.put(url, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()["owner_ids"]
+
+    def receive(start, count):
+        phones = [f"119555504{n:02}" for n in range(start, start + count)]
+        for phone in phones:
+            assert lead(name=phone, phone=phone).status_code == 202
+        owners = {c["contact_name"]: c["owner_name"] for c in cards()}
+        return [owners[phone] for phone in phones]
+
+    turns("operador", "ambas")
+    assert receive(0, 4) == ["ambas", "operador"] * 2
+    receive(4, 1)  # ambas
+    turns("operador", "ambas")  # salvar de novo não reinicia a fila
+    assert receive(5, 1) == ["operador"]
+
+    users = f"/users/{operators['ambas']}"
+    world.manager.put(f"{users}/active", json={"active": False}).raise_for_status()
+    assert receive(6, 2) == ["operador"] * 2
+    world.manager.put(f"{users}/active", json={"active": True}).raise_for_status()
+    assert receive(8, 1) == ["ambas"]
+    only_pele = {"organization_ids": [str(world.pele.id)]}
+    world.manager.put(f"{users}/organizations", json=only_pele).raise_for_status()
+    assert receive(9, 2) == ["operador"] * 2
+    assert turns() == []
+    assert receive(11, 1) == [None]
+
+
+def test_simultaneous_leads_are_divided_equally(
+    world,
+    funnel,  # noqa: F811
+    source,
+    lead,
+    cards,
+    operators,
+):
+    url = f"{funnel.url}/lead-sources/{source['source']['id']}/owners"
+    world.manager.put(url, json={"owner_ids": [*operators.values()]}).raise_for_status()
+    with ThreadPoolExecutor(5) as pool:
+        results = pool.map(lambda n: lead(phone=f"119555505{n:02}").status_code, range(12))
+    assert list(results) == [202] * 12
+    owners = [c["owner_name"] for c in cards()]
+    assert (owners.count("operador"), owners.count("ambas")) == (6, 6)
+
+
 def test_only_staff_imports_and_manages_sources(world, funnel, send, source):  # noqa: F811
     url = f"{funnel.url}/lead-sources"
     for user in (world.operator, world.client):
