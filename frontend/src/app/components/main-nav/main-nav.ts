@@ -4,7 +4,8 @@ import { toApiError } from '../../services/api-error';
 import { ROLES } from '../../services/format';
 import { Session } from '../../services/session';
 
-export type Section = 'board' | 'tasks' | 'leads' | 'organizations' | 'accounts';
+export type Section =
+  'board' | 'tasks' | 'dashboard' | 'leads' | 'pipelines' | 'organizations' | 'accounts';
 
 @Component({
   selector: 'app-main-nav',
@@ -24,10 +25,12 @@ export class MainNav {
     const links: { id: Section; name: string; path: string; ver: string | null }[] = [
       { id: 'board', name: 'Funil', path: '/', ver: null },
       { id: 'tasks', name: own ? 'Minhas tarefas' : 'Tarefas', path: '/', ver: 'tarefas' },
+      { id: 'dashboard', name: 'Indicadores', path: '/indicadores', ver: null },
     ];
     if (this.session.staff()) {
       links.push(
         { id: 'leads', name: 'Entrada de leads', path: '/leads', ver: null },
+        { id: 'pipelines', name: 'Funis e etapas', path: '/funis', ver: null },
         { id: 'organizations', name: 'Clínicas', path: '/clinicas', ver: null },
         { id: 'accounts', name: 'Usuários', path: '/usuarios', ver: null },
       );

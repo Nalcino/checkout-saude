@@ -58,6 +58,7 @@ class PipelineService:
         name: str,
         active: bool,
         stages: "list[StageSpec]",
+        seen: "tuple[str, list[StageSpec]] | None" = None,
     ) -> "tuple[Pipeline, list[Stage]]":
         """Recebe o funil completo, na ordem desejada. Etapa ausente é removida."""
         self._check(stages)
@@ -65,6 +66,9 @@ class PipelineService:
         if not pipeline:
             raise NotFoundError("Funil não encontrado")
         current = {stage.id: stage for stage in self.pipelines.stages(pipeline.id)}
+        now = (pipeline.name, [StageSpec(s.name, s.won, s.id) for s in current.values()])
+        if seen and seen != now:
+            raise ConflictError("Outra pessoa alterou este funil. Abra-o de novo antes de salvar")
         kept = [stage.id for stage in stages if stage.id]
         if len(set(kept)) != len(kept) or not set(kept) <= set(current):
             raise InvalidError("Etapa não encontrada neste funil", "stages")

@@ -15,12 +15,74 @@
     <button class="close" type="button" (click)="store.close()">Fechar</button>
   </header>
 
-  <p class="value">
-    {{ card().value_cents === null ? 'Valor a definir' : money(card().value_cents!) }}
-  </p>
-  <p class="fact">
-    <span>Responsável</span> <b>{{ card().owner_name ?? 'Sem responsável' }}</b>
-  </p>
+  @if (draft(); as saved) {
+    <form class="loss" (submit)="saveEdit($event, title.value, value.value)">
+      <label class="field">
+        Procedimento ou interesse
+        <input #title maxlength="120" autocomplete="off" [value]="saved.title" />
+      </label>
+      <label class="field">
+        Valor em reais (opcional)
+        <input #value inputmode="decimal" maxlength="16" autocomplete="off" [value]="saved.value" />
+      </label>
+      @if (problem()) {
+        <p class="error" role="alert">{{ problem() }}</p>
+      }
+      <button class="primary" type="submit" [disabled]="store.busy()">Salvar</button>
+      <button class="secondary" type="button" (click)="draft.set(null)">Cancelar</button>
+    </form>
+  } @else {
+    <div class="value">
+      {{ card().value_cents === null ? 'Valor a definir' : money(card().value_cents!) }}
+      @if (changeable()) {
+        <button class="close" type="button" (click)="startEditing()">
+          Editar interesse e valor
+        </button>
+      }
+    </div>
+  }
+
+  @if (changeable() && session.staff()) {
+    <label class="field">
+      Responsável
+      <select #owner [disabled]="store.busy()" (change)="assign(owner)">
+        <option value="" [selected]="!card().owner_id">Sem responsável</option>
+        @for (option of owners(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === card().owner_id">
+            {{ option.name }}
+          </option>
+        }
+      </select>
+      @if (!owners().length) {
+        <span class="tip">Vincule um operador a esta clínica em Usuários.</span>
+      }
+    </label>
+  } @else {
+    <div class="fact">
+      <span>Responsável</span> <b>{{ card().owner_name ?? 'Sem responsável' }}</b>
+      @if (changeable()) {
+        @if (card().owner_id) {
+          <button
+            class="close"
+            type="button"
+            [disabled]="store.busy()"
+            (click)="store.setOwner(card(), null)"
+          >
+            Deixar sem responsável
+          </button>
+        } @else {
+          <button
+            class="close"
+            type="button"
+            [disabled]="store.busy()"
+            (click)="store.setOwner(card(), session.user())"
+          >
+            Assumir
+          </button>
+        }
+      }
+    </div>
+  }
   <p class="fact">
     <span>Origem</span> <b>{{ card().source ?? 'Cadastro na tela' }}</b>
   </p>

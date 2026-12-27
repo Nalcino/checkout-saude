@@ -130,6 +130,82 @@ describe('BoardPage', () => {
     expect(button('Marcar como perdida')).toBeUndefined();
   });
 
+  it('edita interesse e valor sem perder o texto numa falha', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    await click('Editar interesse e valor');
+    const [title, value] = page.querySelectorAll<HTMLInputElement>('aside form.loss input');
+    expect([title.value, value.value]).toEqual(['Implante', '4.800,00']);
+    value.value = '5200.50';
+    await click('Salvar');
+    expect(page.querySelector('aside [role=alert]')!.textContent).toContain('1.500,00');
+    value.value = '5.200,50';
+    await click('Salvar');
+    http.expectOne(`${OPPORTUNITIES}/o1`).error(new ProgressEvent('error'));
+    await serveRefresh(http, [card()]);
+    await serveDetail(card({ value_cents: 1 }));
+    expect(value.value).toBe('5.200,50');
+    await click('Salvar');
+    const request = http.expectOne(`${OPPORTUNITIES}/o1`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ title: 'Implante', value_cents: 520050 });
+    const edited = card({ value_cents: 520050 });
+    request.flush(edited);
+    await serveRefresh(http, [edited]);
+    await serveDetail(edited);
+    expect(page.querySelector('aside form.loss')).toBeNull();
+  });
+
+  it('a gestão atribui, e uma recusa volta ao responsável real', async () => {
+    // Bruna já não está entre os operadores da clínica, mas ainda responde pelo card.
+    await start([card()], 'manager');
+    await click('José Lima');
+    await serveDetail();
+    const owner = [...page.querySelectorAll('aside label')]
+      .find((l) => l.textContent!.includes('Responsável'))!
+      .querySelector('select')!;
+    expect([...owner.options].map((o) => o.text.trim())).toEqual([
+      'Sem responsável',
+      'Bruna',
+      'Diego',
+    ]);
+    const choose = async (id: string) => {
+      owner.value = id;
+      owner.dispatchEvent(new Event('change'));
+      await render();
+      return http.expectOne(`${OPPORTUNITIES}/o1/owner`);
+    };
+    const refused = await choose('op2');
+    expect(refused.request.body).toEqual({ owner_id: 'op2' });
+    refused.flush(failure('Escolha um operador ativo'), { status: 400, statusText: 'Erro' });
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(owner.value).toBe('me');
+    const released = await choose('');
+    expect(released.request.body).toEqual({ owner_id: null });
+    const free = card({ owner_id: null, owner_name: null });
+    released.flush(free);
+    await serveRefresh(http, [free]);
+    await serveDetail(free);
+    expect(owner.value).toBe('');
+  });
+
+  it('o operador assume uma sem responsável, sem escolher colegas', async () => {
+    const free = card({ owner_id: null, owner_name: null });
+    await start([free]);
+    await click('José Lima');
+    await serveDetail(free);
+    expect(page.querySelector('aside')!.textContent).not.toContain('Diego');
+    await click('Assumir');
+    const request = http.expectOne(`${OPPORTUNITIES}/o1/owner`);
+    expect(request.request.body).toEqual({ owner_id: 'me' });
+    request.flush(card());
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(button('Deixar sem responsável')).toBeTruthy();
+  });
+
   it('o cliente da clínica só consulta', async () => {
     await start([card()], 'client');
     expect(button('Nova oportunidade')).toBeUndefined();

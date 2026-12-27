@@ -20,10 +20,24 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/board-page/board-page').then((m) => m.BoardPage),
   },
   {
+    path: 'indicadores',
+    title: 'Indicadores · ANX',
+    canActivate: [signedIn],
+    loadComponent: () =>
+      import('./pages/dashboard-page/dashboard-page').then((m) => m.DashboardPage),
+  },
+  {
     path: 'leads',
     title: 'Entrada de leads · ANX',
     canActivate: [staffOnly],
     loadComponent: () => import('./pages/leads-page/leads-page').then((m) => m.LeadsPage),
+  },
+  {
+    path: 'funis',
+    title: 'Funis e etapas · ANX',
+    canActivate: [staffOnly],
+    loadComponent: () =>
+      import('./pages/pipelines-page/pipelines-page').then((m) => m.PipelinesPage),
   },
   {
     path: 'clinicas',

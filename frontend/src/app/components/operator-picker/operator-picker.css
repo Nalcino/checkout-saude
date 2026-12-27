@@ -1,0 +1,50 @@
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  float: left;
+  margin-right: 14px;
+  padding: 0;
+  font-weight: 600;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+}
+
+div {
+  display: flex;
+  clear: both;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal);
+}
+
+p {
+  clear: both;
+  color: var(--muted);
+  font-size: 14px;
+}

@@ -20,6 +20,7 @@ class LeadSource(Base):
 
     __tablename__ = "lead_sources"
     __table_args__ = (
+        UniqueConstraint("organization_id", "id", name="uq_lead_sources_organization_id"),
         UniqueConstraint("token_hash", name="uq_lead_sources_token"),
         Index("uq_lead_sources_name", "organization_id", text("lower(name)"), unique=True),
         ForeignKeyConstraint(
@@ -39,3 +40,29 @@ class LeadSource(Base):
     # Contagem do minuto atual, para conter um código vazado ou um sistema em repetição.
     window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     window_count: Mapped[int] = mapped_column(default=0)
+
+
+class LeadSourceOwner(Base):
+    """Operador na fila de uma integração. O próximo lead vai para quem espera há mais tempo."""
+
+    __tablename__ = "lead_source_owners"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organization_id", "source_id"],
+            ["lead_sources.organization_id", "lead_sources.id"],
+            name="fk_lead_source_owners_source",
+        ),
+        # Quem perde o acesso à clínica sai da fila junto.
+        ForeignKeyConstraint(
+            ["user_id", "organization_id"],
+            ["memberships.user_id", "memberships.organization_id"],
+            name="fk_lead_source_owners_membership",
+            ondelete="CASCADE",
+        ),
+        Index("ix_lead_source_owners_membership", "user_id", "organization_id"),
+    )
+
+    source_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    organization_id: Mapped[uuid.UUID]
+    last_assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

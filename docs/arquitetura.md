@@ -41,8 +41,12 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - Toda clínica nova começa com três funis e motivos de perda, todos editáveis pela gestão.
 - Chegar a uma etapa de ganho fecha a oportunidade. Uma perda exige motivo e guarda a etapa em que aconteceu.
 - Uma etapa só sai do funil sem oportunidades abertas. Ela fica inativa, para preservar o histórico.
+- A tela envia o funil inteiro ao salvar, junto com o que viu ao abrir (`seen`). Se outra pessoa mudou o funil nesse meio-tempo, a API responde `409` em vez de apagar a mudança.
+- Reordenar as etapas muda também a leitura dos indicadores antigos, que seguem a ordem atual do funil.
 - Ao mover, a tela informa a etapa de origem. Se outra pessoa já moveu o card, a API responde `409` em vez de sobrescrever.
 - O operador vê o funil inteiro da clínica, mas só altera o que é dele ou está sem responsável. Alterar um sem responsável é assumi-lo.
+- A gestão atribui qualquer oportunidade a um operador ativo da clínica. O operador só assume uma sem responsável ou devolve a própria.
+- O histórico guarda de quem para quem passou a oportunidade e o interesse e o valor de antes e de depois. Comissões e indicadores dependem disso.
 - `opportunity_events` só cresce, e é a base dos indicadores de conversão.
 
 ## Tarefas e anotações
@@ -62,6 +66,14 @@ Há dois caminhos, com as mesmas regras: a planilha e as integrações.
 - **O cadastro existente não é alterado**, exceto pela autorização de contato.
 - **Uma recusa de contato só é desfeita por uma pessoa**, na tela. Planilha e integração nunca a revertem.
 - Toda autorização guarda a data e a origem. Toda oportunidade guarda por onde chegou.
+
+**Distribuição.** Na planilha e em cada integração, a gestão marca entre quais operadores os leads novos são divididos, em rodízio. Sem ninguém marcado, entram sem responsável.
+
+- Só conta quem ganhou uma oportunidade nova. Linhas com erro e contatos que já estavam no funil não gastam a vez nem trocam de responsável.
+- Só operadores ativos da clínica recebem. Uma conta desativada é pulada e volta à fila se for reativada. Quem perde o acesso à clínica sai da fila.
+- Se ninguém da fila puder receber, o lead da integração entra sem responsável, para nunca se perder.
+- Na planilha, a tela envia a fila já na vez certa a cada lote. Na integração, `lead_source_owners` guarda quem recebeu por último.
+- O histórico registra "De ninguém para Fulano", em nome de quem importou ou como entrada automática.
 
 **Planilha.** O navegador lê o CSV e envia lotes de até 100 linhas. O arquivo inteiro não chega ao servidor, e uma falha no meio pode ser retomada. Só a gestão importa.
 
@@ -114,11 +126,28 @@ Authorization: Bearer CÓDIGO
 - [ ] Autorização de contato, prazo de retenção e exclusão a pedido (LGPD), validados por advogado
 - [ ] Alertas de erro e de falhas de login
 
+## Indicadores
+
+`GET /organizations/{id}/pipelines/{id}/dashboard?start=…&end=…` devolve só totais. Nenhum dado pessoal é lido ou decifrado. É um funil por vez, porque a mesma pessoa em dois funis contaria como dois leads.
+
+| Indicador | Como é contado |
+|---|---|
+| Leads | Oportunidades criadas no período. |
+| Já atendidos | Desses leads, os que alguém moveu, anotou, ganhou, perdeu ou teve uma tarefa concluída. Criar, editar e distribuir não contam. O tempo é a mediana até a primeira dessas ações, em horas corridas. |
+| Vendas e valor vendido | Oportunidades ganhas com fechamento no período, mesmo que o lead seja antigo. É o valor negociado, não o recebido. |
+| Ticket médio | Valor vendido dividido pelas vendas com valor preenchido. |
+| Até onde chegaram | Leads do período que alcançaram a etapa ou passaram dela. Pular conta como passar, e voltar não apaga o avanço. Uma venda desfeita deixa de contar. |
+| Origem | Leads do período e quantos deles já viraram venda. |
+| Motivos de perda | Oportunidades perdidas no período e ainda perdidas. |
+| Equipe | Abertas hoje e vendas do período, pelo responsável atual. Só a gestão recebe. |
+
+Por isso "vendas fechadas" e as vendas da tabela de origem podem ser diferentes: a primeira usa a data da venda, a segunda usa a data de entrada do lead.
+
 ## Etapas do MVP
 
 - [x] 1. Clínicas, usuários e perfis, com isolamento
 - [x] 2. Contatos, funis e oportunidades (API)
 - [x] 3. Tarefas e histórico
 - [x] 4. Importação por CSV e webhook de leads
-- [ ] 5. Dashboard básico
-- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2 (prontas: acesso, quadro, tarefas, clínicas, usuários e entrada de leads)
+- [x] 5. Dashboard básico
+- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2 (prontas: acesso, quadro, tarefas, indicadores, funis e etapas, clínicas, usuários e entrada de leads)

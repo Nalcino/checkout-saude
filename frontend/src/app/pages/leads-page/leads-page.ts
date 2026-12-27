@@ -8,12 +8,14 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ImportSheet } from '../../components/import-sheet/import-sheet';
 import { MainNav } from '../../components/main-nav/main-nav';
-import { LeadSource, Organization, Pipeline } from '../../models/crm.model';
+import { OperatorPicker } from '../../components/operator-picker/operator-picker';
+import { LeadSource, Operator, Organization, Pipeline } from '../../models/crm.model';
 import { Action } from '../../services/action';
 import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
@@ -23,7 +25,7 @@ const NEW = 'new';
 /** Por onde os leads entram: planilha e sistemas externos. */
 @Component({
   selector: 'app-leads-page',
-  imports: [DatePipe, ImportSheet, MainNav],
+  imports: [DatePipe, ImportSheet, MainNav, OperatorPicker],
   templateUrl: './leads-page.html',
   styleUrls: [
     '../shell.css',
@@ -62,6 +64,7 @@ export class LeadsPage implements OnInit {
   );
   protected readonly pipelines = signal<Pipeline[]>([]);
   protected readonly activePipelines = computed(() => this.pipelines().filter((p) => p.active));
+  protected readonly operators = signal<Operator[]>([]);
   protected readonly sources = signal<LeadSource[] | null>(null);
   protected readonly loading = signal(true);
 
@@ -70,6 +73,16 @@ export class LeadsPage implements OnInit {
   protected readonly creating = computed(() => this.opened() === NEW);
   protected readonly selected = computed(() => this.sources()?.find((s) => s.id === this.opened()));
   protected readonly confirming = linkedSignal({ source: this.opened, computation: () => false });
+  /** Começa pelo que está salvo e volta a ele ao trocar de integração. */
+  protected readonly owners = linkedSignal<string, string[]>({
+    source: this.opened,
+    computation: (id) => untracked(this.sources)?.find((s) => s.id === id)?.owner_ids ?? [],
+  });
+  protected readonly ownersChanged = computed(() => {
+    const saved = this.selected()?.owner_ids ?? [];
+    const chosen = this.owners();
+    return saved.length !== chosen.length || saved.some((id) => !chosen.includes(id));
+  });
   /** Só em memória, e some ao trocar de integração. */
   protected readonly token = linkedSignal({ source: this.opened, computation: () => '' });
 
@@ -90,6 +103,7 @@ export class LeadsPage implements OnInit {
     this.open('');
     this.organizationId.set(id);
     this.pipelines.set([]);
+    this.operators.set([]);
     this.sources.set(null);
     if (!this.lifetime.destroyed) {
       const queryParams = id === this.clinica() ? {} : { clinica: id, funil: null };
@@ -100,13 +114,15 @@ export class LeadsPage implements OnInit {
       });
     }
     try {
-      const [pipelines, sources] = await Promise.all([
+      const [pipelines, operators, sources] = await Promise.all([
         this.api.pipelines(id),
+        this.api.operators(id),
         this.api.leadSources(id),
       ]);
       // Outra clínica foi escolhida enquanto esta carregava.
       if (id !== this.organizationId()) return;
       this.pipelines.set(pipelines);
+      this.operators.set(operators);
       this.sources.set(sources);
     } catch (error) {
       if (id === this.organizationId()) this.action.error.set(toApiError(error).message);
@@ -115,6 +131,11 @@ export class LeadsPage implements OnInit {
 
   protected pipelineName(source: LeadSource): string {
     return this.pipelines().find((p) => p.id === source.pipeline_id)?.name ?? '';
+  }
+
+  protected receivers(source: LeadSource): string {
+    const names = this.operators().filter((o) => source.owner_ids.includes(o.id));
+    return names.length ? names.map((o) => o.name).join(', ') : 'sem responsável';
   }
 
   protected open(id: string): void {
@@ -135,11 +156,18 @@ export class LeadsPage implements OnInit {
       return;
     }
     await this.change(async (org) => {
-      const { source, token } = await this.api.createLeadSource(org, name, pipeline);
+      const { source, token } = await this.api.createLeadSource(org, name, pipeline, this.owners());
       this.sources.update((list) => [...(list ?? []), source]);
       this.opened.set(source.id);
       this.token.set(token);
       return `${source.name} criada.`;
+    });
+  }
+
+  protected async saveOwners(source: LeadSource): Promise<void> {
+    await this.change(async (org) => {
+      await this.api.setLeadOwners(org, source.id, this.owners());
+      return `${source.name}: a divisão vale a partir do próximo lead.`;
     });
   }
 

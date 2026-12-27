@@ -1,0 +1,215 @@
+<app-main-nav current="dashboard">
+  @if (organizations().length) {
+    <label class="clinic">
+      Clínica
+      <select #clinic (change)="openOrganization(clinic.value)">
+        @for (option of organizations(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === organizationId()">
+            {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+</app-main-nav>
+
+<main>
+  <header>
+    <h1>Indicadores</h1>
+    @if (pipelines().length) {
+      <select #funnel aria-label="Funil" (change)="openPipeline(funnel.value)">
+        @for (option of pipelines(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === pipelineId()">
+            {{ option.name }}{{ option.active ? '' : ' (desativado)' }}
+          </option>
+        }
+      </select>
+      <select #range aria-label="Período" (change)="openPeriod(range.value)">
+        @for (option of periods; track option.id) {
+          <option [value]="option.id" [selected]="option.id === period()">{{ option.name }}</option>
+        }
+      </select>
+    }
+  </header>
+
+  <div class="content" [attr.aria-busy]="loading()">
+    @if (data(); as d) {
+      <dl class="figures">
+        <div>
+          <dt>Leads que entraram</dt>
+          <dd>{{ whole(d.leads) }}</dd>
+          <dd class="hint">{{ change(d.leads, d.previous_leads) }}</dd>
+        </div>
+        <div>
+          <dt>Já atendidos</dt>
+          <dd>{{ percent(d.attended, d.leads) }}</dd>
+          <dd class="hint">
+            @if (d.first_attendance_seconds !== null) {
+              Metade deles em até {{ duration(d.first_attendance_seconds) }}
+            } @else {
+              Nenhum atendimento ainda
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Vendas fechadas</dt>
+          <dd>{{ whole(d.sales.count) }}</dd>
+          <dd class="hint">{{ change(d.sales.count, d.previous_sales.count) }}</dd>
+        </div>
+        <div>
+          <dt>Valor vendido</dt>
+          <dd>{{ money(d.sales.value_cents) }}</dd>
+          <dd class="hint">
+            Ticket médio {{ ticket() }}
+            @if (d.sales.count > d.sales.with_value) {
+              <br />{{ whole(d.sales.count - d.sales.with_value) }} sem valor preenchido
+            }
+          </dd>
+        </div>
+      </dl>
+
+      <div class="grid">
+        <section aria-labelledby="funnel-title">
+          <h2 id="funnel-title">Até onde os leads chegaram</h2>
+          <p class="hint">
+            Viraram venda: {{ whole(won()) }} de {{ whole(d.leads) }} ({{
+              percent(won(), d.leads)
+            }}).
+          </p>
+          @if (d.leads) {
+            <ng-container
+              *ngTemplateOutlet="
+                bars;
+                context: { $implicit: funnelBars(), first: 'Etapa', count: 'Leads' }
+              "
+            />
+          } @else {
+            <p>Nenhum lead entrou neste período.</p>
+          }
+        </section>
+
+        <section aria-labelledby="losses-title">
+          <h2 id="losses-title">Motivos de perda</h2>
+          <p class="hint">Oportunidades perdidas no período.</p>
+          @if (lossBars().length) {
+            <ng-container
+              *ngTemplateOutlet="
+                bars;
+                context: { $implicit: lossBars(), first: 'Motivo', count: 'Perdas' }
+              "
+            />
+          } @else {
+            <p>Nenhuma perda neste período.</p>
+          }
+        </section>
+
+        <section class="wide" aria-labelledby="sources-title">
+          <h2 id="sources-title">Origem dos leads</h2>
+          <p class="hint">Leads que entraram no período e o que já virou venda entre eles.</p>
+          @if (d.sources.length) {
+            <div class="scroll" tabindex="0" role="group" aria-labelledby="sources-title">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Origem</th>
+                    <th scope="col">Leads</th>
+                    <th scope="col">Vendas</th>
+                    <th scope="col">Conversão</th>
+                    <th scope="col">Valor vendido</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of d.sources; track row.name) {
+                    <tr>
+                      <th scope="row">{{ row.name ?? 'Cadastro na tela' }}</th>
+                      <td>{{ whole(row.leads) }}</td>
+                      <td>{{ whole(row.won) }}</td>
+                      <td>{{ percent(row.won, row.leads) }}</td>
+                      <td>{{ money(row.value_cents) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p>Nenhum lead entrou neste período.</p>
+          }
+        </section>
+
+        @if (d.operators; as rows) {
+          <section class="wide" aria-labelledby="operators-title">
+            <h2 id="operators-title">Equipe</h2>
+            <p class="hint">Pelo responsável atual. Só a gestão vê esta parte.</p>
+            @if (rows.length) {
+              <div class="scroll" tabindex="0" role="group" aria-labelledby="operators-title">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Responsável</th>
+                      <th scope="col">Em aberto hoje</th>
+                      <th scope="col">Vendas no período</th>
+                      <th scope="col">Valor vendido</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of rows; track $index) {
+                      <tr>
+                        <th scope="row">{{ row.name ?? 'Sem responsável' }}</th>
+                        <td>{{ whole(row.open) }}</td>
+                        <td>{{ whole(row.won) }}</td>
+                        <td>{{ money(row.value_cents) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p>Nenhuma oportunidade em aberto nem venda no período.</p>
+            }
+          </section>
+        }
+      </div>
+      <p class="hint">O período anterior tem a mesma duração e termina quando este começa.</p>
+    } @else if (loading()) {
+      <p>Carregando…</p>
+    } @else if (!error()) {
+      <p>
+        {{
+          organizations().length
+            ? 'Esta clínica ainda não tem um funil.'
+            : 'Você ainda não tem acesso a nenhuma clínica. Fale com a gestão.'
+        }}
+      </p>
+    }
+  </div>
+
+  <footer>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+  </footer>
+</main>
+
+<!-- A barra repete o número ao lado: quem não a vê não perde nada. -->
+<ng-template #bars let-rows let-first="first" let-count="count">
+  <table class="bars">
+    <thead>
+      <tr>
+        <th scope="col">{{ first }}</th>
+        <td></td>
+        <th scope="col">{{ count }}</th>
+        <th scope="col">%</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows; track $index) {
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          <td aria-hidden="true"><i [style.width.%]="width(row.count, rows)"></i></td>
+          <td>{{ whole(row.count) }}</td>
+          <td>{{ row.share }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</ng-template>

@@ -30,7 +30,11 @@
         } @else if (activePipelines().length) {
           <!-- Recomeça do zero ao trocar de clínica. -->
           @for (id of [organizationId()]; track id) {
-            <app-import-sheet [organizationId]="id" [pipelines]="activePipelines()" />
+            <app-import-sheet
+              [organizationId]="id"
+              [pipelines]="activePipelines()"
+              [operators]="operators()"
+            />
           }
         } @else {
           <p>Esta clínica ainda não tem um funil ativo para receber leads.</p>
@@ -60,7 +64,7 @@
                   >
                     <span class="who">
                       <b>{{ item.name }}</b>
-                      <span>Funil {{ pipelineName(item) }}</span>
+                      <span>Funil {{ pipelineName(item) }}. Leads: {{ receivers(item) }}</span>
                     </span>
                     @if (!item.active) {
                       <span class="off">Desativada</span>
@@ -103,6 +107,7 @@
               }
             </select>
           </label>
+          <app-operator-picker [operators]="operators()" [(chosen)]="owners" />
           <p class="hint">O nome aparece no card como a origem do lead.</p>
           <button class="primary" type="submit" [disabled]="action.busy()">
             Criar e gerar código
@@ -133,6 +138,24 @@
             </p>
           </div>
         }
+
+        <section class="stack">
+          <app-operator-picker
+            [operators]="operators()"
+            [(chosen)]="owners"
+            [disabled]="action.busy()"
+          />
+          @if (ownersChanged()) {
+            <button
+              class="primary"
+              type="button"
+              [disabled]="action.busy()"
+              (click)="saveOwners(item)"
+            >
+              Salvar divisão
+            </button>
+          }
+        </section>
 
         <div class="stack">
           <h3>Como enviar um lead</h3>

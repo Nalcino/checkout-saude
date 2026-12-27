@@ -9,6 +9,7 @@ const SOURCE = {
   pipeline_id: 'p1',
   active: true,
   last_received_at: null,
+  owner_ids: ['u1'],
 };
 const IMPORTS = '/api/organizations/a/imports';
 
@@ -42,7 +43,19 @@ describe('LeadsPage', () => {
     http
       .expectOne('/api/organizations/a/pipelines')
       .flush([{ id: 'p1', name: 'Novos leads', active: true, stages: STAGES }]);
+    http.expectOne('/api/organizations/a/operators').flush([
+      { id: 'u1', name: 'Bruno' },
+      { id: 'u2', name: 'Carla' },
+      { id: 'u3', name: 'Davi' },
+    ]);
     await serveSources(list);
+  }
+
+  async function mark(scope: string, ...names: string[]) {
+    for (const label of page.querySelectorAll<HTMLElement>(`${scope} app-operator-picker label`)) {
+      if (names.includes(label.textContent!.trim())) label.querySelector('input')!.click();
+    }
+    await render();
   }
 
   async function click(text: string) {
@@ -106,6 +119,44 @@ describe('LeadsPage', () => {
     expect(sheet().querySelector('dd')!.textContent).toBe('150');
   });
 
+  it('divide igualmente, com cada lote seguindo de onde o outro parou', async () => {
+    await start();
+    const people = Array.from({ length: 150 }, (_, n) => `P${n};119555${10000 + n}`);
+    await choose(['nome;telefone', ...people].join('\n'));
+    await click('Marcar todos');
+    await click('Importar');
+    const first = http.expectOne(IMPORTS);
+    expect(first.request.body.owner_ids).toEqual(['u1', 'u2', 'u3']);
+    // 98 entraram: 98 = 32 voltas completas e mais dois, então a vez é do terceiro.
+    first.flush([
+      ...Array(97).fill({ outcome: 'created', message: null }),
+      { outcome: 'linked', message: null },
+      { outcome: 'skipped', message: null },
+      { outcome: 'error', message: 'x' },
+    ]);
+    await render();
+    const second = http.expectOne(IMPORTS);
+    expect(second.request.body.owner_ids).toEqual(['u3', 'u1', 'u2']);
+    second.flush(Array(50).fill({ outcome: 'created', message: null }));
+    await render();
+  });
+
+  it('muda entre quem uma integração divide os leads', async () => {
+    await start([SOURCE]);
+    expect(page.querySelector('.row')!.textContent).toContain('Bruno');
+    await click('Site');
+    expect(page.querySelector('aside')!.textContent).not.toContain('Salvar divisão');
+    await mark('aside', 'Bruno', 'Davi');
+    await click('Salvar divisão');
+    const request = http.expectOne('/api/organizations/a/lead-sources/s1/owners');
+    expect(request.request.body).toEqual({ owner_ids: ['u3'] });
+    const saved = { ...SOURCE, owner_ids: ['u3'] };
+    request.flush(saved);
+    await serveSources([saved]);
+    expect(page.querySelector('.row')!.textContent).toContain('Davi');
+    expect(page.querySelector('aside')!.textContent).not.toContain('Salvar divisão');
+  });
+
   it.each([
     ['PK\u0003\u0004', 'não é CSV'],
     ['nome;telefone', 'pelo menos um contato'],
@@ -128,9 +179,10 @@ describe('LeadsPage', () => {
     await click('Criar e gerar');
     expect(alert()).toContain('nome');
     page.querySelector<HTMLInputElement>('aside input')!.value = 'Site';
+    await mark('aside', 'Carla');
     await click('Criar e gerar');
     const request = http.expectOne('/api/organizations/a/lead-sources');
-    expect(request.request.body).toEqual({ name: 'Site', pipeline_id: 'p1' });
+    expect(request.request.body).toEqual({ name: 'Site', pipeline_id: 'p1', owner_ids: ['u2'] });
     request.flush({ source: SOURCE, token: 'segredo' });
     await serveSources([SOURCE]);
     const code = () => page.querySelector<HTMLInputElement>('aside [readonly]');
@@ -158,6 +210,7 @@ describe('LeadsPage', () => {
     select.value = 'b';
     select.dispatchEvent(new Event('change'));
     http.expectOne('/api/organizations/b/pipelines').flush([]);
+    http.expectOne('/api/organizations/b/operators').flush([]);
     await serveSources([], 'b');
     expect(page.querySelector('app-import-sheet')).toBeNull();
     expect(page.textContent).toContain('desativada e não recebe leads');

@@ -7,6 +7,7 @@ import {
   Opportunity,
   OpportunityDetail,
   NewTask,
+  Operator,
   Organization,
   PendingTask,
   Pipeline,
@@ -54,6 +55,8 @@ export class BoardStore {
   readonly pipelines = signal<Pipeline[]>([]);
   readonly pipelineId = signal('');
   readonly reasons = signal<LossReason[]>([]);
+  /** Só a gestão distribui, e só ela pode consultar esta lista. */
+  readonly operators = signal<Operator[]>([]);
   private readonly columns = signal<Column[]>([]);
   private readonly lost = signal<Opportunity[]>([]);
   readonly tasks = signal<PendingTask[]>([]);
@@ -149,16 +152,19 @@ export class BoardStore {
     this.tasks.set([]);
     this.pipelineId.set('');
     this.reasons.set([]);
+    this.operators.set([]);
     try {
-      const [pipelines, reasons] = await Promise.all([
+      const [pipelines, reasons, operators] = await Promise.all([
         this.api.pipelines(id),
         this.api.lossReasons(id),
+        this.session.staff() ? this.api.operators(id) : [],
       ]);
       // Outra clínica foi escolhida enquanto esta carregava.
       if (version !== this.version) return;
       const active = pipelines.filter((p) => p.active);
       this.pipelines.set(active);
       this.reasons.set(reasons.filter((r) => r.active));
+      this.operators.set(operators);
       const first = active.find((p) => p.id === pipelineId) ?? active[0];
       if (first) await this.openPipeline(first.id);
       else this.loading.set(false);
@@ -253,6 +259,19 @@ export class BoardStore {
     return this.change(card, `${card.contact_name} voltou para o quadro.`, (org) =>
       this.api.reopen(org, card.id),
     );
+  }
+
+  edit(card: Opportunity, title: string, cents: number | null): Promise<boolean> {
+    return this.change(card, 'Oportunidade atualizada.', (org) =>
+      this.api.editOpportunity(org, card.id, title, cents),
+    );
+  }
+
+  setOwner(card: Opportunity, owner: Operator | null): Promise<boolean> {
+    const done = owner
+      ? `${owner.name} responde por ${card.contact_name}.`
+      : `${card.contact_name} ficou sem responsável.`;
+    return this.change(card, done, (org) => this.api.setOwner(org, card.id, owner?.id ?? null));
   }
 
   addTask(card: Opportunity, body: NewTask): Promise<boolean> {

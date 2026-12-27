@@ -1,0 +1,205 @@
+<app-main-nav current="pipelines">
+  @if (organizations().length) {
+    <label class="clinic">
+      Clínica
+      <select #clinic [disabled]="action.busy()" (change)="openOrganization(clinic.value)">
+        @for (option of organizations(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === organizationId()">
+            {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+</app-main-nav>
+
+<main>
+  <header>
+    <h1>Funis e etapas</h1>
+    @if (!editing() && pipelines() && organization()?.active) {
+      <button class="primary" type="button" (click)="open(null)">Novo funil</button>
+    }
+  </header>
+
+  <div class="list">
+    @if (editing()) {
+      <form class="editor" (submit)="save($event)" autocomplete="off">
+        <label class="field name">
+          Nome do funil
+          <input
+            #title
+            maxlength="80"
+            [value]="name()"
+            [disabled]="action.busy()"
+            (input)="name.set(title.value)"
+          />
+        </label>
+
+        <h2 id="stages">Etapas, na ordem do quadro</h2>
+        <ol aria-labelledby="stages">
+          @for (row of rows(); track row.key; let index = $index) {
+            @let label = row.name || 'etapa ' + (index + 1);
+            <li [attr.data-key]="row.key">
+              <span class="order">
+                <button
+                  class="up"
+                  type="button"
+                  [attr.aria-label]="'Subir ' + label"
+                  [disabled]="index === 0 || action.busy()"
+                  (click)="move(index, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  class="down"
+                  type="button"
+                  [attr.aria-label]="'Descer ' + label"
+                  [disabled]="index === rows().length - 1 || action.busy()"
+                  (click)="move(index, 1)"
+                >
+                  ↓
+                </button>
+              </span>
+              <input
+                #stage
+                maxlength="60"
+                [attr.aria-label]="'Nome da etapa ' + (index + 1)"
+                [value]="row.name"
+                [disabled]="action.busy()"
+                (input)="update(row.key, { name: stage.value })"
+              />
+              <label class="check">
+                <input
+                  #won
+                  type="checkbox"
+                  [checked]="row.won"
+                  [disabled]="action.busy() || (index === 0 && !row.won)"
+                  (change)="update(row.key, { won: won.checked })"
+                />
+                É venda
+              </label>
+              <button
+                class="remove"
+                type="button"
+                [attr.aria-label]="'Remover ' + label"
+                [disabled]="rows().length === 1 || action.busy()"
+                (click)="remove(index)"
+              >
+                Remover
+              </button>
+            </li>
+          }
+        </ol>
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="rows().length >= maxStages || action.busy()"
+          (click)="add()"
+        >
+          Adicionar etapa
+        </button>
+
+        <p class="hint">
+          Os leads entram na primeira etapa. Chegar a uma etapa marcada como venda fecha a
+          oportunidade como ganha.
+        </p>
+        @if (!hasWon()) {
+          <p class="note">
+            Nenhuma etapa está marcada como venda. Este funil nunca terá vendas nos indicadores.
+          </p>
+        }
+        @if (removed().length) {
+          <p class="note">
+            Ao salvar, sai do quadro:
+            @for (stage of removed(); track stage.id) {
+              <b>{{ stage.name }}</b>{{ $last ? '.' : ', ' }}
+            }
+            O histórico é mantido. Oportunidades abertas nela precisam ser movidas antes, e as
+            vendas já fechadas nela deixam de aparecer no quadro.
+          </p>
+        }
+
+        <div class="actions">
+          <button class="primary" type="submit" [disabled]="!changed() || action.busy()">
+            {{ original() ? 'Salvar funil' : 'Criar funil' }}
+          </button>
+          <button class="secondary" type="button" [disabled]="action.busy()" (click)="close()">
+            {{ changed() ? 'Descartar' : 'Voltar' }}
+          </button>
+          @if (original() && !changed()) {
+            @let current = original()!;
+            @if (confirming()) {
+              <button
+                class="primary danger"
+                type="button"
+                [disabled]="action.busy()"
+                (click)="setActive(current, false)"
+              >
+                Confirmar desativação
+              </button>
+            } @else if (current.active) {
+              <button class="secondary danger" type="button" (click)="confirming.set(true)">
+                Desativar funil
+              </button>
+            } @else {
+              <button
+                class="secondary"
+                type="button"
+                [disabled]="action.busy()"
+                (click)="setActive(current, true)"
+              >
+                Reativar funil
+              </button>
+            }
+          }
+        </div>
+        @if (confirming() && !changed()) {
+          <p class="hint">
+            O funil sai do quadro e não recebe leads. Nada é apagado, e você pode reativar depois.
+          </p>
+        }
+      </form>
+    } @else if (pipelines(); as list) {
+      @if (!organization()?.active) {
+        <p class="closed">Esta clínica está desativada. Reative-a para mudar os funis.</p>
+      }
+      @if (list.length) {
+        <ul>
+          @for (item of list; track item.id) {
+            <li>
+              <button
+                class="row"
+                type="button"
+                [disabled]="!organization()?.active"
+                (click)="open(item)"
+              >
+                <span class="who">
+                  <b>{{ item.name }}</b>
+                  <span>
+                    @for (stage of item.stages; track stage.id) {
+                      {{ stage.name }}{{ $last ? '' : ' → ' }}
+                    }
+                  </span>
+                </span>
+                @if (!item.active) {
+                  <span class="off">Desativado</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>Esta clínica ainda não tem funis.</p>
+      }
+    } @else if (!action.error()) {
+      <p>{{ loading() || organizations().length ? 'Carregando…' : 'Crie uma clínica antes.' }}</p>
+    }
+  </div>
+
+  <footer>
+    @if (action.error()) {
+      <p class="error" role="alert">{{ action.error() }}</p>
+    }
+    <p role="status">{{ action.status() }}</p>
+  </footer>
+</main>

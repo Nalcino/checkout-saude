@@ -52,7 +52,12 @@ def edit_pipeline(
     organization: ActiveTenant, pipeline_id: uuid.UUID, body: PipelineEditIn, user: Staff, db: Db
 ) -> PipelineOut:
     result = PipelineService(db, organization).edit(
-        user, pipeline_id, name=body.name, active=body.active, stages=_specs(body.stages)
+        user,
+        pipeline_id,
+        name=body.name,
+        active=body.active,
+        stages=_specs(body.stages),
+        seen=(body.seen.name, _specs(body.seen.stages)) if body.seen else None,
     )
     return _out(*result)
 
