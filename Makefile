@@ -27,5 +27,5 @@ fix: ## Corrige a formatação
 audit: ## Procura vulnerabilidades conhecidas nas dependências
 	cd api && uv export -q --locked --no-emit-project -o /tmp/checkout-requirements.txt && uv run pip-audit --disable-pip --require-hashes -r /tmp/checkout-requirements.txt
 
-admin: ## Cria o primeiro administrador: make admin name="Ana" email=ana@exemplo.com
+admin: ## Cria um superadministrador: make admin name="Ana" email=ana@exemplo.com
 	docker compose exec api python -m app.cli create-admin --name "$(name)" --email "$(email)"

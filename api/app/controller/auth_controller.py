@@ -2,7 +2,9 @@ from fastapi import APIRouter, Response
 
 from app.controller.deps import ClientIp, Config, CurrentUser, Db, Token
 from app.controller.schemas import AcceptInviteIn, LoginIn, PasswordIn, UserOut
+from app.database import set_actor
 from app.service.auth_service import AuthService
+from app.service.permissions import sees_all_organizations
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
@@ -10,6 +12,7 @@ router = APIRouter(prefix="/auth", tags=["Autenticação"])
 @router.post("/login")
 def login(body: LoginIn, response: Response, db: Db, settings: Config, ip: ClientIp) -> UserOut:
     user, token = AuthService(db, settings).login(body.email, body.password.get_secret_value(), ip)
+    set_actor(db, user.id, all_organizations=sees_all_organizations(user.role))
     response.set_cookie(
         settings.cookie_name,
         token,

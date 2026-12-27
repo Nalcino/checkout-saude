@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
-from app.controller import admin_controller, auth_controller, charge_controller
+from app.controller import auth_controller, organization_controller, user_controller
 from app.controller.deps import Db
 from app.controller.middleware import SecurityMiddleware
 from app.model.errors import AppError
@@ -60,15 +60,15 @@ def create_app() -> FastAPI:
     settings = get_settings()
     # Em produção, a documentação interativa fica desligada.
     docs = {"docs_url": None, "redoc_url": None, "openapi_url": None}
-    app = FastAPI(title="Checkout Saúde", **(docs if settings.is_production else {}))
+    app = FastAPI(title="CRM para clínicas", **(docs if settings.is_production else {}))
     app.add_middleware(SecurityMiddleware, production=settings.is_production)
     app.add_exception_handler(AppError, handle_app_error)
     app.add_exception_handler(RequestValidationError, handle_validation)
     app.add_exception_handler(HTTPException, handle_http)
     app.add_exception_handler(Exception, handle_unexpected)
     app.include_router(auth_controller.router)
-    app.include_router(admin_controller.router)
-    app.include_router(charge_controller.router)
+    app.include_router(organization_controller.router)
+    app.include_router(user_controller.router)
 
     @app.get("/health", tags=["Operação"])
     def health(db: Db) -> JSONResponse:

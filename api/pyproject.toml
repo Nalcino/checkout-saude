@@ -31,7 +31,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/*" = ["S101", "S105", "S106", "S107"]
 # As variáveis de ambiente precisam vir antes dos imports.
 "tests/conftest.py" = ["E402", "S101", "S105", "S106", "S107"]
-"migrations/versions/*" = ["E501"]
+# SQL de migration é montado só com constantes do próprio arquivo.
+"migrations/versions/*" = ["E501", "S608"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

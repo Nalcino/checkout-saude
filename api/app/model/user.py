@@ -6,20 +6,24 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, fun
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.model.base import Base
+from app.model.organization import Membership, Organization
 
 NOW = func.now()
 
 
 class Role(StrEnum):
-    ADMIN = "admin"
-    PROFESSIONAL = "professional"
-    SELLER = "seller"
+    SUPERADMIN = "superadmin"  # gestão geral da plataforma
+    MANAGER = "manager"  # gestor comercial: todas as clínicas
+    OPERATOR = "operator"  # operador comercial: só as clínicas vinculadas
+    CLIENT = "client"  # cliente: só a própria clínica
 
 
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('admin', 'professional', 'seller')", name="ck_users_role"),
+        CheckConstraint(
+            "role IN ('superadmin', 'manager', 'operator', 'client')", name="ck_users_role"
+        ),
         CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
     )
 
@@ -32,28 +36,10 @@ class User(Base):
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
 
-    profile: Mapped["ProfessionalProfile | None"] = relationship(
-        foreign_keys="ProfessionalProfile.user_id", lazy="joined"
+    # Só tem linhas para operador e cliente. Gestor e superadministrador alcançam todas.
+    organizations: Mapped[list[Organization]] = relationship(
+        secondary=Membership.__table__, order_by=Organization.name
     )
-
-
-class ProfessionalProfile(Base):
-    """Condições comerciais do profissional. Percentuais em pontos-base: 500 = 5%."""
-
-    __tablename__ = "professional_profiles"
-    __table_args__ = (
-        CheckConstraint(
-            "commission_bps >= 0 AND platform_fee_bps >= 0"
-            " AND commission_bps + platform_fee_bps <= 10000",
-            name="ck_profiles_bps",
-        ),
-    )
-
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    seller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
-    specialty: Mapped[str] = mapped_column(String(80))
-    commission_bps: Mapped[int]
-    platform_fee_bps: Mapped[int]
 
 
 class AuthSession(Base):

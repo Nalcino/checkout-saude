@@ -5,10 +5,11 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.database import get_db
+from app.database import get_db, set_actor
 from app.model import Role, User
 from app.model.errors import ForbiddenError
 from app.service.auth_service import AuthService
+from app.service.permissions import STAFF, sees_all_organizations
 
 Db = Annotated[Session, Depends(get_db)]
 Config = Annotated[Settings, Depends(get_settings)]
@@ -22,7 +23,10 @@ Token = Annotated[str | None, Depends(session_token)]
 
 
 def current_user(db: Db, settings: Config, token: Token) -> User:
-    return AuthService(db, settings).authenticate(token)
+    user = AuthService(db, settings).authenticate(token)
+    # A partir daqui, o próprio banco só mostra as clínicas que esta pessoa alcança.
+    set_actor(db, user.id, all_organizations=sees_all_organizations(user.role))
+    return user
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
@@ -37,10 +41,7 @@ def require(*roles: Role) -> Callable[[User], User]:
     return check
 
 
-Admin = Annotated[User, Depends(require(Role.ADMIN))]
-Professional = Annotated[User, Depends(require(Role.PROFESSIONAL))]
-Seller = Annotated[User, Depends(require(Role.SELLER))]
-Participant = Annotated[User, Depends(require(Role.PROFESSIONAL, Role.SELLER))]
+Staff = Annotated[User, Depends(require(*STAFF))]
 
 
 def client_ip(request: Request) -> str:

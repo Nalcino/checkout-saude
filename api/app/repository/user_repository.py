@@ -1,10 +1,11 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.model import AuthSession, Invite, LoginFailure, User
+from app.model import AuthSession, Invite, LoginFailure, Role, User
 
 
 class UserRepository:
@@ -19,8 +20,18 @@ class UserRepository:
         query = select(User).where(User.email == email).execution_options(populate_existing=True)
         return self.db.scalar(query)
 
-    def list_all(self) -> list[User]:
-        return list(self.db.scalars(select(User).order_by(User.name, User.id)))
+    def list_with_roles(self, roles: Collection[Role]) -> list[User]:
+        query = (
+            select(User)
+            .where(User.role.in_(roles))
+            .options(selectinload(User.organizations))
+            .order_by(User.name, User.id)
+        )
+        return list(self.db.scalars(query))
+
+    def get_for_update(self, user_id: uuid.UUID, roles: Collection[Role]) -> User | None:
+        query = select(User).where(User.id == user_id, User.role.in_(roles)).with_for_update()
+        return self.db.scalar(query.execution_options(populate_existing=True))
 
     # Sessões
 

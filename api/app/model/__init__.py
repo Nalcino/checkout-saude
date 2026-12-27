@@ -1,24 +1,16 @@
+from app.model.audit import AuditLog
 from app.model.base import Base
-from app.model.charge import AuditLog, CardFeePayer, Charge, ChargeStatus
-from app.model.user import (
-    AuthSession,
-    Invite,
-    LoginFailure,
-    ProfessionalProfile,
-    Role,
-    User,
-)
+from app.model.organization import Membership, Organization
+from app.model.user import AuthSession, Invite, LoginFailure, Role, User
 
 __all__ = [
     "AuditLog",
     "AuthSession",
     "Base",
-    "CardFeePayer",
-    "Charge",
-    "ChargeStatus",
     "Invite",
     "LoginFailure",
-    "ProfessionalProfile",
+    "Membership",
+    "Organization",
     "Role",
     "User",
 ]

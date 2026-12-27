@@ -16,7 +16,7 @@ def attempt(client, email, password="senha errada 123"):
 
 
 def test_cookie_is_protected(client, make_user):
-    make_user("ana@exemplo.com", Role.SELLER)
+    make_user("ana@exemplo.com", Role.MANAGER)
     response = attempt(client, "ANA@exemplo.com", PASSWORD)
     assert response.status_code == 200
     cookie = response.headers["set-cookie"].lower()
@@ -26,56 +26,56 @@ def test_cookie_is_protected(client, make_user):
 
 
 def test_login_does_not_reveal_which_emails_exist(client, make_user):
-    make_user("ana@exemplo.com", Role.SELLER)
+    make_user("ana@exemplo.com", Role.MANAGER)
     wrong, unknown = attempt(client, "ana@exemplo.com"), attempt(client, "nao@exemplo.com")
     assert wrong.status_code == unknown.status_code == 401
     assert wrong.json() == unknown.json()
 
 
 def test_login_blocks_after_five_failures_even_with_the_right_password(client, make_user):
-    make_user("ana@exemplo.com", Role.SELLER)
+    make_user("ana@exemplo.com", Role.MANAGER)
     assert [attempt(client, "ana@exemplo.com").status_code for _ in range(5)] == [401] * 5
     assert attempt(client, "ana@exemplo.com", PASSWORD).status_code == 429
 
 
 def test_parallel_attempts_do_not_bypass_the_limit(client, make_user):
-    make_user("ana@exemplo.com", Role.SELLER)
+    make_user("ana@exemplo.com", Role.MANAGER)
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(lambda _: attempt(client, "ana@exemplo.com").status_code, range(12)))
     assert sorted(codes) == [401] * 5 + [429] * 7
 
 
-def test_logout_revokes_the_session_on_the_server(people, app):
-    seller = people["seller"]
-    token = seller.cookies["session"]
-    assert seller.post("/auth/logout").status_code == 204
+def test_logout_revokes_the_session_on_the_server(world, app):
+    operator = world.operator
+    token = operator.cookies["session"]
+    assert operator.post("/auth/logout").status_code == 204
     stolen = TestClient(app, headers=HEADERS, cookies={"session": token})
     assert stolen.get("/auth/me").status_code == 401
 
 
 @pytest.mark.parametrize("column", ["last_seen_at", "expires_at"])
-def test_old_sessions_expire(people, db, column):
+def test_old_sessions_expire(world, db, column):
     db.execute(update(AuthSession).values({column: text(f"{column} - interval '13 hours'")}))
     db.commit()
-    assert people["seller"].get("/auth/me").status_code == 401
+    assert world.operator.get("/auth/me").status_code == 401
 
 
-def test_changing_password_ends_the_other_sessions(people, login):
-    current, other = people["seller"], login("seller@exemplo.com")
+def test_changing_password_ends_the_other_sessions(world, login):
+    current, other = world.operator, login("operador@exemplo.com")
     body = {"current_password": PASSWORD, "new_password": "outra frase longa 7"}
     assert current.post("/auth/password", json=body).status_code == 204
     assert current.get("/auth/me").status_code == 200
     assert other.get("/auth/me").status_code == 401
 
 
-def test_changing_password_requires_the_current_one(people):
+def test_changing_password_requires_the_current_one(world):
     body = {"current_password": "errada", "new_password": "outra frase longa 7"}
-    assert people["seller"].post("/auth/password", json=body).status_code == 401
+    assert world.operator.post("/auth/password", json=body).status_code == 401
 
 
 def test_invite_works_only_once(client, db):
-    _, token = UserService(db, get_settings()).create(
-        None, name="Ana", email="ana@exemplo.com", role=Role.SELLER
+    _, token = UserService(db, get_settings()).create_first_superadmin(
+        name="Ana", email="ana@exemplo.com"
     )
     body = {"token": token, "password": PASSWORD}
     assert client.post("/auth/accept-invite", json=body).status_code == 204
@@ -84,8 +84,8 @@ def test_invite_works_only_once(client, db):
 
 def test_expired_invite_is_refused(client, db):
     settings = get_settings().model_copy(update={"invite_hours": -1})
-    _, token = UserService(db, settings).create(
-        None, name="Ana", email="ana@exemplo.com", role=Role.SELLER
+    _, token = UserService(db, settings).create_first_superadmin(
+        name="Ana", email="ana@exemplo.com"
     )
     body = {"token": token, "password": PASSWORD}
     assert client.post("/auth/accept-invite", json=body).status_code == 400
@@ -93,16 +93,16 @@ def test_expired_invite_is_refused(client, db):
 
 @pytest.mark.parametrize("password", ["curta", "ana.lima e mais texto"])
 def test_weak_passwords_are_refused(client, db, password):
-    _, token = UserService(db, get_settings()).create(
-        None, name="Ana", email="ana.lima@exemplo.com", role=Role.SELLER
+    _, token = UserService(db, get_settings()).create_first_superadmin(
+        name="Ana", email="ana.lima@exemplo.com"
     )
     response = client.post("/auth/accept-invite", json={"token": token, "password": password})
     assert response.status_code == 400
     assert password not in response.text
 
 
-def test_requests_from_other_sites_are_refused(app, people):
-    token = people["seller"].cookies["session"]
+def test_requests_from_other_sites_are_refused(app, world):
+    token = world.operator.cookies["session"]
     forged = TestClient(app, cookies={"session": token})
     assert forged.post("/auth/logout").status_code == 403
 

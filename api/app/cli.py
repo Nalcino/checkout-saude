@@ -6,7 +6,6 @@ from pydantic import EmailStr, TypeAdapter
 
 from app.config import get_settings
 from app.database import get_session_factory
-from app.model import Role
 from app.model.errors import AppError
 from app.service.user_service import UserService
 
@@ -19,8 +18,8 @@ def main() -> None:
     args = parser.parse_args()
     with get_session_factory()() as db:
         try:
-            _, token = UserService(db, get_settings()).create(
-                None, name=args.name, email=args.email, role=Role.ADMIN
+            _, token = UserService(db, get_settings()).create_first_superadmin(
+                name=args.name, email=args.email
             )
         except AppError as error:
             parser.exit(1, f"{error.message}\n")

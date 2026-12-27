@@ -2,6 +2,7 @@
 
 import os
 import uuid
+from dataclasses import dataclass
 
 OWNER_URL = os.environ.setdefault(
     "TEST_OWNER_URL", "postgresql+psycopg://checkout_owner:local-owner@127.0.0.1/checkout_test"
@@ -18,13 +19,13 @@ from alembic import command
 from alembic.config import Config
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
 from app import security
 from app.config import get_settings
-from app.database import get_session_factory
+from app.database import get_session_factory, set_actor
 from app.main import create_app
-from app.model import Base, ProfessionalProfile, Role
+from app.model import Base, Organization, Role, User
 from app.service.auth_service import AuthService
 from app.service.user_service import UserService
 
@@ -34,6 +35,10 @@ security._DUMMY_HASH = security._hasher.hash("x")
 
 PASSWORD = "uma frase longa 42"
 HEADERS = {"X-Requested-With": "checkout"}
+
+
+def as_staff(db) -> None:
+    set_actor(db, uuid.uuid4(), all_organizations=True)
 
 
 @pytest.fixture(scope="session")
@@ -46,7 +51,7 @@ def owner_engine():
 
 @pytest.fixture(autouse=True)
 def clean_database(request):
-    if "db" not in request.fixturenames and "client" not in request.fixturenames:
+    if not {"db", "client"} & set(request.fixturenames):
         return
     engine = request.getfixturevalue("owner_engine")
     tables = ", ".join(Base.metadata.tables)
@@ -71,20 +76,35 @@ def client(app, clean_database):
 
 
 @pytest.fixture
+def make_organization(db):
+    def make(name: str) -> Organization:
+        organization = Organization(name=name, active=True)
+        as_staff(db)
+        db.add(organization)
+        db.commit()
+        return organization
+
+    return make
+
+
+@pytest.fixture
 def make_user(db):
     """Cria a conta pelo mesmo caminho da produção: convite e aceite."""
 
-    def make(email: str, role: Role, seller=None):
-        profile = None
-        if seller:
-            profile = ProfessionalProfile(
-                seller_id=seller.id,
-                specialty="Odontologia",
-                commission_bps=500,
-                platform_fee_bps=200,
-            )
-        user, token = UserService(db, get_settings()).create(
-            None, name=email.split("@")[0], email=email, role=role, profile=profile
+    def make(email: str, role: Role, *organizations: Organization) -> User:
+        as_staff(db)
+        service = UserService(db, get_settings())
+        # A auditoria exige um autor real; o primeiro é criado como na linha de comando.
+        root = db.scalar(select(User).where(User.email == "raiz@exemplo.com"))
+        if root is None:
+            root, token = service.create_first_superadmin(name="raiz", email="raiz@exemplo.com")
+            AuthService(db, get_settings()).accept_invite(token, PASSWORD)
+        user, token = service.create(
+            root,
+            name=email.split("@")[0],
+            email=email,
+            role=role,
+            organization_ids={o.id for o in organizations},
         )
         AuthService(db, get_settings()).accept_invite(token, PASSWORD)
         return user
@@ -103,38 +123,35 @@ def login(app):
     return do
 
 
-@pytest.fixture
-def people(make_user, login):
-    """Um profissional e um seller vinculados, mais outro par sem relação com eles."""
-    seller = make_user("seller@exemplo.com", Role.SELLER)
-    other_seller = make_user("vendas2@exemplo.com", Role.SELLER)
-    make_user("helena@exemplo.com", Role.PROFESSIONAL, seller)
-    make_user("caio@exemplo.com", Role.PROFESSIONAL, other_seller)
-    make_user("gestora@exemplo.com", Role.ADMIN)
-    return {
-        "professional": login("helena@exemplo.com"),
-        "seller": login("seller@exemplo.com"),
-        "other_professional": login("caio@exemplo.com"),
-        "other_seller": login("vendas2@exemplo.com"),
-        "admin": login("gestora@exemplo.com"),
-    }
+@dataclass
+class World:
+    """Duas clínicas sem relação, cada uma com seu cliente e seu operador."""
+
+    sorriso: Organization
+    pele: Organization
+    superadmin: TestClient
+    manager: TestClient
+    operator: TestClient  # só Sorriso
+    both_operator: TestClient  # Sorriso e Pele
+    client: TestClient  # só Sorriso
+    other_client: TestClient  # só Pele
 
 
 @pytest.fixture
-def charge_body():
-    def make(**changes):
-        return {
-            "request_id": str(uuid.uuid4()),
-            "patient_name": "Marina Lopes",
-            "patient_phone": "+55 (11) 5555-0142",
-            "patient_email": "marina@exemplo.com",
-            "patient_consent": True,
-            "procedure": "Implante dentário",
-            "included": ["Implante", "Coroa"],
-            "amount_cents": 1_000_000,
-            "max_discount_bps": 1000,
-            "max_installments": 12,
-            "card_fee_payer": "patient",
-        } | changes
-
-    return make
+def world(make_organization, make_user, login) -> World:
+    sorriso, pele = make_organization("Sorriso"), make_organization("Pele")
+    make_user("gestora@exemplo.com", Role.MANAGER)
+    make_user("operador@exemplo.com", Role.OPERATOR, sorriso)
+    make_user("ambas@exemplo.com", Role.OPERATOR, sorriso, pele)
+    make_user("cliente@exemplo.com", Role.CLIENT, sorriso)
+    make_user("outro@exemplo.com", Role.CLIENT, pele)
+    return World(
+        sorriso,
+        pele,
+        login("raiz@exemplo.com"),
+        login("gestora@exemplo.com"),
+        login("operador@exemplo.com"),
+        login("ambas@exemplo.com"),
+        login("cliente@exemplo.com"),
+        login("outro@exemplo.com"),
+    )
