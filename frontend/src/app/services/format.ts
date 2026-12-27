@@ -1,0 +1,103 @@
+import { OpportunityEvent, Role } from '../models/crm.model';
+
+export const ROLES: Record<Role, string> = {
+  superadmin: 'Superadministração',
+  manager: 'Gestão',
+  operator: 'Operação',
+  client: 'Clínica',
+};
+
+/** Centavos inteiros em reais, sem ",00" quando o valor é redondo. */
+export function money(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  });
+}
+
+/**
+ * Lê "1.500,50" ou "1500". Devolve null para vazio e undefined para um texto ambíguo:
+ * "1500.50" não pode virar R$ 150.050.
+ */
+export function parseMoney(text: string): number | null | undefined {
+  const value = text.replace('R$', '').trim();
+  if (!value) return null;
+  if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(value)) return undefined;
+  const [whole, decimals = ''] = value.replaceAll('.', '').split(',');
+  return Number(whole) * 100 + Number(decimals.padEnd(2, '0'));
+}
+
+export function phone(digits: string): string {
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, -4)}-${digits.slice(-4)}`;
+}
+
+/** "José" e "jose" se encontram. */
+export function normalize(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function describe(event: OpportunityEvent): string {
+  switch (event.kind) {
+    case 'created':
+      return 'Oportunidade criada';
+    case 'moved':
+      return `Movida para ${event.to_stage}`;
+    case 'won':
+      return `Ganha em ${event.to_stage}`;
+    case 'lost':
+      return `Perdida em ${event.from_stage}`;
+    case 'reopened':
+      return `Reaberta em ${event.to_stage}`;
+    case 'owner_changed':
+      return 'Responsável alterado';
+    case 'lead_returned':
+      return 'Novo contato recebido';
+    case 'note':
+      return 'Anotação';
+    case 'task_created':
+      return 'Tarefa criada';
+    case 'task_edited':
+      return 'Tarefa alterada';
+    case 'task_done':
+      return 'Tarefa concluída';
+    case 'task_undone':
+      return 'Tarefa reaberta';
+    default:
+      return 'Dados alterados';
+  }
+}
+
+/** Dias de calendário entre agora e a data, no fuso de quem está usando. */
+export function daysUntil(iso: string, now: number): number {
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return (day(new Date(iso)) - day(new Date(now))) / 86_400_000;
+}
+
+export function isLate(iso: string, now: number): boolean {
+  return new Date(iso).getTime() < now;
+}
+
+/** "hoje, 15:00", "amanhã, 09:00" ou "08/01, 09:00". */
+export function due(iso: string, now: number): string {
+  const date = new Date(iso);
+  const names: Record<number, string> = { [-1]: 'ontem', 0: 'hoje', 1: 'amanhã' };
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  const day =
+    names[daysUntil(iso, now)] ??
+    date.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: sameYear ? undefined : 'numeric',
+    });
+  return `${day}, ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** Formato do campo datetime-local, no fuso de quem está usando. */
+export function toLocalInput(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}

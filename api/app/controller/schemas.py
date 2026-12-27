@@ -1,0 +1,431 @@
+"""Contratos de entrada e saída da API (a "view" do MVC). Campos desconhecidos são recusados."""
+
+import re
+import unicodedata
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    model_validator,
+)
+
+from app.model import Consent, OpportunityStatus, Role
+from app.repository.opportunity_repository import Card
+from app.repository.task_repository import PendingTask
+from app.service.intake_service import Lead, Outcome
+
+
+def _clean(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("não pode ficar vazio")
+    if any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in value):
+        raise ValueError("contém caracteres inválidos")
+    return value
+
+
+def _note(value: str) -> str:
+    """Como _clean, mas aceita quebras de linha."""
+    value = value.replace("\r\n", "\n").strip()
+    _clean(value.replace("\n", " "))
+    return value
+
+
+def _phone(value: str) -> str:
+    digits = re.sub(r"[\s()+.\-]", "", value)
+    if re.fullmatch(r"55[0-9]{10,11}", digits):
+        digits = digits[2:]
+    if not re.fullmatch(r"[1-9][0-9]{9,10}", digits):
+        raise ValueError("deve ter DDD e número")
+    return digits
+
+
+Name = Annotated[str, Field(max_length=120), AfterValidator(_clean)]
+Phone = Annotated[str, Field(max_length=30), AfterValidator(_phone)]
+# Faixa plausível: um ano digitado errado não some da lista nem estoura a conversão de fuso.
+DueAt = Annotated[
+    AwareDatetime,
+    Field(ge=datetime(2020, 1, 1, tzinfo=UTC), le=datetime(2100, 1, 1, tzinfo=UTC)),
+]
+Cents = Annotated[int, Field(ge=0, le=10_000_000_000)]
+NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
+OrganizationIds = Annotated[set[uuid.UUID], Field(max_length=500)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Output(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ActiveIn(Input):
+    active: bool
+
+
+# Clínicas
+
+
+class OrganizationIn(Input):
+    name: Name
+
+
+class OrganizationOut(Output):
+    id: uuid.UUID
+    name: str
+    active: bool
+    created_at: datetime
+
+
+class OrganizationRef(Output):
+    id: uuid.UUID
+    name: str
+
+
+# Autenticação
+
+
+class LoginIn(Input):
+    email: EmailStr
+    password: SecretStr = Field(min_length=1, max_length=128)
+
+
+class PasswordIn(Input):
+    current_password: SecretStr = Field(min_length=1, max_length=128)
+    new_password: NewPassword
+
+
+class AcceptInviteIn(Input):
+    token: SecretStr = Field(min_length=1, max_length=100)
+    password: NewPassword
+
+
+# Usuários
+
+
+class UserIn(Input):
+    name: Name
+    email: EmailStr
+    role: Role
+    organization_ids: OrganizationIds = Field(
+        default_factory=set, description="Cliente: exatamente uma. Operador: nenhuma ou várias"
+    )
+
+
+class OrganizationIdsIn(Input):
+    organization_ids: OrganizationIds
+
+
+class UserOut(Output):
+    id: uuid.UUID
+    name: str
+    email: str
+    role: Role
+    active: bool
+    pending: bool = Field(description="Ainda não aceitou o primeiro convite")
+    organizations: list[OrganizationRef] = Field(
+        description="Vazia para gestor e superadministrador, que alcançam todas"
+    )
+
+
+class InviteOut(BaseModel):
+    invite_token: str
+    valid_hours: int
+
+
+class UserCreatedOut(InviteOut):
+    user: UserOut
+
+
+# Contatos
+
+
+class ContactIn(Input):
+    name: Name
+    phone: Phone | None = None
+    email: EmailStr | None = None
+
+    @model_validator(mode="after")
+    def _reachable(self) -> "ContactIn":
+        if not self.phone and not self.email:
+            raise ValueError("informe telefone ou e-mail")
+        return self
+
+
+class ConsentIn(Input):
+    consent: Consent
+
+
+class ContactSearchIn(Input):
+    """Vai no corpo, não na URL, para dados pessoais não pararem em logs de acesso."""
+
+    name: Annotated[str, Field(min_length=2, max_length=120), AfterValidator(_clean)] | None = None
+    phone: Phone | None = None
+    email: EmailStr | None = None
+
+    @model_validator(mode="after")
+    def _only_one(self) -> "ContactSearchIn":
+        if sum(v is not None for v in (self.name, self.phone, self.email)) != 1:
+            raise ValueError("informe só um: nome, telefone ou e-mail")
+        return self
+
+
+class ContactOut(Output):
+    id: uuid.UUID
+    name: str
+    phone: str | None
+    email: str | None
+    consent: Consent
+    consent_at: datetime | None
+    consent_origin: str | None
+    created_at: datetime
+
+
+# Funis
+
+
+class StageIn(Input):
+    id: uuid.UUID | None = Field(default=None, description="Vazio para uma etapa nova")
+    name: Annotated[str, Field(max_length=60), AfterValidator(_clean)]
+    won: bool = False
+
+
+class PipelineIn(Input):
+    name: Annotated[str, Field(max_length=80), AfterValidator(_clean)]
+    stages: list[StageIn] = Field(min_length=1, max_length=30)
+
+
+class PipelineEditIn(PipelineIn):
+    active: bool
+
+
+class StageOut(Output):
+    id: uuid.UUID
+    name: str
+    won: bool
+
+
+class PipelineOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    active: bool
+    stages: list[StageOut]
+
+
+class LossReasonIn(Input):
+    name: Annotated[str, Field(max_length=80), AfterValidator(_clean)]
+
+
+class LossReasonEditIn(LossReasonIn):
+    active: bool
+
+
+class LossReasonOut(Output):
+    id: uuid.UUID
+    name: str
+    active: bool
+
+
+# Tarefas
+
+
+class TaskEditIn(Input):
+    title: Name
+    due_at: DueAt
+
+
+class TaskIn(TaskEditIn):
+    request_id: uuid.UUID = Field(description="Gerado pela tela; repetir o envio não duplica")
+
+
+class TaskDoneIn(Input):
+    done: bool
+
+
+class TaskOut(Output):
+    id: uuid.UUID
+    opportunity_id: uuid.UUID
+    title: str
+    due_at: datetime
+    done_at: datetime | None
+
+
+class PendingTaskOut(TaskOut):
+    contact_id: uuid.UUID
+    contact_name: str
+    owner_name: str | None
+    pipeline_id: uuid.UUID
+
+    @classmethod
+    def of(cls, item: PendingTask) -> "PendingTaskOut":
+        return cls(
+            **TaskOut.model_validate(item.task).model_dump(),
+            contact_id=item.contact_id,
+            contact_name=item.contact_name,
+            owner_name=item.owner_name,
+            pipeline_id=item.pipeline_id,
+        )
+
+
+# Oportunidades
+
+
+class OpportunityEditIn(Input):
+    title: Name
+    value_cents: Cents | None = None
+
+
+class OpportunityIn(OpportunityEditIn):
+    request_id: uuid.UUID = Field(description="Gerado pela tela; repetir o envio não duplica")
+    contact_id: uuid.UUID
+    pipeline_id: uuid.UUID
+
+
+class MoveIn(Input):
+    from_stage_id: uuid.UUID
+    to_stage_id: uuid.UUID
+
+
+class NoteIn(Input):
+    text: Annotated[str, Field(max_length=2000), AfterValidator(_note)]
+
+
+class LoseIn(Input):
+    loss_reason_id: uuid.UUID
+
+
+class OwnerIn(Input):
+    owner_id: uuid.UUID | None
+
+
+class OpportunityOut(Output):
+    id: uuid.UUID
+    title: str
+    value_cents: int | None
+    status: OpportunityStatus
+    contact_id: uuid.UUID
+    contact_name: str
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+    pipeline_id: uuid.UUID
+    stage_id: uuid.UUID
+    loss_reason_id: uuid.UUID | None
+    source: str | None
+    created_at: datetime
+    stage_changed_at: datetime
+    closed_at: datetime | None
+    next_task: TaskOut | None = Field(description="A pendente que vence primeiro")
+
+    @classmethod
+    def of(cls, card: Card) -> "OpportunityOut":
+        extra = {
+            "contact_name": card.contact_name,
+            "owner_name": card.owner_name,
+            "next_task": TaskOut.model_validate(card.next_task) if card.next_task else None,
+        }
+        own = {f: getattr(card.opportunity, f) for f in cls.model_fields if f not in extra}
+        return cls(**own, **extra)
+
+
+class EventOut(Output):
+    at: datetime
+    kind: str
+    actor_name: str | None = Field(description="Vazio quando foi uma integração")
+    from_stage: str | None
+    to_stage: str | None
+    note: str | None
+
+
+class OpportunityDetailOut(BaseModel):
+    opportunity: OpportunityOut
+    history: list[EventOut]
+    tasks: list[TaskOut] = Field(description="Só as pendentes")
+
+
+class ColumnOut(BaseModel):
+    stage: StageOut
+    count: int
+    value_cents: int
+    cards: list[OpportunityOut] = Field(description="Os 50 mais recentes; count traz o total")
+
+
+class OperatorOut(Output):
+    id: uuid.UUID
+    name: str
+
+
+# Entrada de leads
+
+SourceName = Annotated[str, Field(max_length=80), AfterValidator(_clean)]
+
+
+class ImportRow(ContactIn):
+    title: Name | None = None
+    value_cents: Cents | None = None
+    consent: Consent = Consent.UNKNOWN
+
+
+class ImportIn(Input):
+    pipeline_id: uuid.UUID
+    source: SourceName = Field(description="De onde vieram os contatos")
+    rows: list[dict[str, Any]] = Field(
+        min_length=1, max_length=100, description="Conferidas uma a uma, no formato de ImportRow"
+    )
+
+
+class RowResultOut(Output):
+    outcome: Outcome
+    message: str | None
+
+
+class LeadSourceIn(Input):
+    name: SourceName
+    pipeline_id: uuid.UUID
+
+
+class LeadSourceOut(Output):
+    id: uuid.UUID
+    name: str
+    pipeline_id: uuid.UUID
+    active: bool
+    last_received_at: datetime | None
+
+
+class LeadTokenOut(BaseModel):
+    token: str = Field(description="Exibido uma única vez")
+
+
+class LeadSourceCreatedOut(LeadTokenOut):
+    source: LeadSourceOut
+
+
+class LeadIn(ContactIn):
+    # Formulários mandam campos extras, como utm_source. Recusá-los perderia o lead.
+    model_config = ConfigDict(extra="ignore")
+
+    title: Name | None = Field(default=None, description="Procedimento ou interesse")
+    message: Annotated[str, Field(max_length=2000), AfterValidator(_note)] | None = None
+    consent: bool | None = Field(default=None, description="A pessoa autorizou o contato?")
+    external_id: Annotated[str, Field(min_length=1, max_length=200)] | None = Field(
+        default=None, description="Id no sistema de origem. Reenviar o mesmo não duplica"
+    )
+
+    def lead(self) -> Lead:
+        answers = {None: Consent.UNKNOWN, True: Consent.GRANTED, False: Consent.REFUSED}
+        return Lead(
+            name=self.name,
+            phone=self.phone,
+            email=self.email,
+            title=self.title,
+            message=self.message,
+            consent=answers[self.consent],
+        )

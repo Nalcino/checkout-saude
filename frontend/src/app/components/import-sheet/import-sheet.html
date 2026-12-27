@@ -1,0 +1,155 @@
+<h2>Importar planilha</h2>
+
+@if (!lines().length) {
+  <p>
+    Use um arquivo CSV com os títulos na primeira linha. No Excel ou no Google Planilhas, salve ou
+    baixe a planilha como CSV.
+  </p>
+  <label class="file">
+    <input #file type="file" accept=".csv,text/csv" (change)="read(file)" />
+    <span class="primary">Escolher arquivo</span>
+  </label>
+} @else if (!started()) {
+  <p>
+    <b>{{ fileName() }}</b>, {{ lines().length }}
+    {{ lines().length === 1 ? 'contato' : 'contatos' }}. Confira se cada campo aponta para a coluna
+    certa.
+  </p>
+  <div class="grid">
+    @for (field of fields; track field.id) {
+      <label class="field">
+        {{ field.label }}
+        <select #column (change)="assign(field.id, column.value)">
+          <option value="-1" [selected]="mapping()[field.id] < 0">Não tem</option>
+          @for (title of header(); track $index) {
+            <option [value]="$index" [selected]="mapping()[field.id] === $index">
+              {{ title || 'Coluna ' + ($index + 1) }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  <div class="scroll" tabindex="0" role="region" aria-label="Primeiras linhas">
+    <table>
+      <thead>
+        <tr>
+          @for (field of fields; track field.id) {
+            @if (mapping()[field.id] >= 0) {
+              <th scope="col">{{ field.label }}</th>
+            }
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of lines().slice(0, 4); track line.number) {
+          <tr>
+            @for (field of fields; track field.id) {
+              @if (mapping()[field.id] >= 0) {
+                <td>{{ cell(line, field.id) }}</td>
+              }
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid">
+    <label class="field">
+      Entram no funil
+      <select #pipeline (change)="pipelineId.set(pipeline.value)">
+        @for (option of pipelines(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === pipelineId()">
+            {{ option.name }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      De onde vieram
+      <input
+        #origin
+        maxlength="80"
+        autocomplete="off"
+        [value]="source()"
+        (input)="source.set(origin.value)"
+      />
+    </label>
+    @if (mapping().consent < 0) {
+      <label class="field">
+        Autorizaram contato?
+        <select #answer (change)="consent.set($any(answer.value))">
+          <option value="unknown" [selected]="consent() === 'unknown'">Não sei</option>
+          <option value="granted" [selected]="consent() === 'granted'">Sim, todos</option>
+        </select>
+      </label>
+    }
+  </div>
+  @if (mapping().consent < 0 && consent() === 'granted') {
+    <p class="hint">
+      A data de hoje e a origem “{{ source() }}” ficam registradas como prova. Marque só se a
+      clínica puder demonstrar essa autorização.
+    </p>
+  }
+  <div class="actions">
+    <button class="primary" type="button" (click)="start()">Importar</button>
+    <button class="secondary" type="button" (click)="discard()">Trocar arquivo</button>
+  </div>
+} @else {
+  <p role="status">
+    @if (finished()) {
+      Importação concluída.
+    } @else if (running()) {
+      Importando, faltam {{ left() }}. Mantenha esta página aberta.
+    } @else {
+      A importação parou, faltam {{ left() }}. Você pode continuar sem duplicar ninguém.
+    }
+  </p>
+  <dl>
+    <div>
+      <dt>Contatos novos</dt>
+      <dd>{{ totals().created }}</dd>
+    </div>
+    <div>
+      <dt>Já cadastrados, com nova oportunidade</dt>
+      <dd>{{ totals().linked }}</dd>
+    </div>
+    <div>
+      <dt>Já estavam neste funil</dt>
+      <dd>{{ totals().skipped }}</dd>
+    </div>
+    <div>
+      <dt>Com erro</dt>
+      <dd>{{ errors().length }}</dd>
+    </div>
+  </dl>
+  @if (errors().length) {
+    <h3>Linhas para corrigir</h3>
+    <ul class="errors">
+      @for (item of errors().slice(0, 100); track item.number) {
+        <li>
+          <b>Linha {{ item.number }}</b> {{ item.message }}
+        </li>
+      }
+    </ul>
+    @if (errors().length > 100) {
+      <p>Mostrando as 100 primeiras.</p>
+    }
+    <p class="hint">
+      Corrija no arquivo e importe de novo: quem já entrou no funil não é duplicado.
+    </p>
+  }
+  @if (!running()) {
+    <div class="actions">
+      @if (!finished()) {
+        <button class="primary" type="button" (click)="resume()">Continuar</button>
+      }
+      <button class="secondary" type="button" (click)="discard()">Importar outro arquivo</button>
+    </div>
+  }
+}
+@if (action.error()) {
+  <p class="error" role="alert">{{ action.error() }}</p>
+}

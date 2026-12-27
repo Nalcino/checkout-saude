@@ -1,0 +1,154 @@
+@import '@fontsource-variable/figtree';
+
+:root {
+  --navy: #062a4f;
+  --navy-2: #0d3a66;
+  --teal: #0a6b86;
+  --link: #0a5a78;
+  --ink: #0c2238;
+  --ink-2: #3c5166;
+  --muted: #4b6074;
+  --line: #d5dee6;
+  --border: #8fa1b2;
+  --board: #eef3f6;
+  --won: #dff1f4;
+  --danger: #a3243b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font:
+    15px/1.4 'Figtree Variable',
+    system-ui,
+    sans-serif;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 3px solid #1aa7bd;
+  outline-offset: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+}
+
+.field textarea {
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.primary,
+.secondary {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #fff;
+  font-weight: 700;
+}
+
+.secondary {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.secondary.danger {
+  background: #fff;
+  color: var(--danger);
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Telas de acesso */
+.access {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  background: var(--navy);
+}
+
+.access > div {
+  width: min(400px, 100%);
+}
+
+.access form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.access .brand {
+  display: block;
+  width: 190px;
+  margin: 0 auto 28px;
+}
+
+.access h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.access a {
+  color: var(--link);
+}

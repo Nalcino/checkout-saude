@@ -1,0 +1,67 @@
+h1 select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  cursor: pointer;
+}
+
+h1 option {
+  font-size: 16px;
+}
+
+input[type='search'] {
+  width: 200px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.filters {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #b7c4d0;
+  border-radius: 8px;
+}
+
+.filters button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: #fff;
+  font-weight: 600;
+}
+
+.filters button:focus-visible {
+  outline-offset: -3px;
+}
+
+.filters [aria-pressed='true'] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.board {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--board);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(174px, 1fr));
+  height: 100%;
+}
+
+.empty {
+  padding: 28px;
+}
+
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: repeat(var(--n), 240px);
+  }
+}

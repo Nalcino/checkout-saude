@@ -1,0 +1,118 @@
+/* Listas da gestão: clínicas e usuários. */
+h1,
+.who b {
+  color: var(--ink);
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px;
+  background: var(--board);
+}
+
+.list ul {
+  max-width: 880px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  list-style: none;
+}
+
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.row:focus-visible {
+  outline-offset: -3px;
+}
+
+.row[aria-expanded='true'] {
+  background: var(--won);
+}
+
+.who {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.who b,
+.who span {
+  display: block;
+}
+
+.who b {
+  font-size: 16px;
+}
+
+.who span,
+.where {
+  color: var(--ink-2);
+}
+
+.where {
+  flex: 1 1 200px;
+}
+
+.state {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.off {
+  color: var(--muted);
+}
+
+fieldset {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+}

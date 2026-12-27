@@ -1,0 +1,101 @@
+:host {
+  display: contents;
+}
+
+nav {
+  display: flex;
+  flex: 0 0 208px;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 16px;
+  background: var(--navy);
+  color: #fff;
+}
+
+nav img {
+  width: 132px;
+  margin-left: 8px;
+}
+
+nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav a b {
+  color: #5fdbe8;
+}
+
+nav [aria-current] {
+  background: #fff;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+nav [aria-current] b {
+  color: var(--danger);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.me {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.me span {
+  color: #b9cbdc;
+}
+
+.me button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.me .error {
+  color: #ffb4bf;
+}
+
+@media (max-width: 760px) {
+  nav {
+    flex: none;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 12px 16px;
+  }
+
+  .links {
+    flex-flow: row wrap;
+  }
+
+  .me {
+    margin: 0;
+    padding: 0;
+  }
+
+  .me b,
+  .me span {
+    display: none;
+  }
+}

@@ -1,0 +1,103 @@
+<app-main-nav [current]="showingTasks() ? 'tasks' : 'board'" [dueCount]="store.dueCount()">
+  @if (store.organizations().length) {
+    <label class="clinic">
+      Clínica
+      <select #clinic (change)="changeOrganization(clinic.value)">
+        @for (option of store.organizations(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === store.organizationId()">
+            {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+</app-main-nav>
+
+<main>
+  <header>
+    @if (showingTasks()) {
+      <h1>{{ store.onlyMine() ? 'Minhas tarefas' : 'Tarefas' }}</h1>
+    } @else {
+      <h1>
+        @if (store.pipelines().length) {
+          <select #funnel aria-label="Funil" (change)="changePipeline(funnel.value)">
+            @for (option of store.pipelines(); track option.id) {
+              <option [value]="option.id" [selected]="option.id === store.pipelineId()">
+                {{ option.name }}
+              </option>
+            }
+          </select>
+        } @else {
+          Funil
+        }
+      </h1>
+      <input
+        #search
+        type="search"
+        aria-label="Buscar no quadro"
+        placeholder="Buscar no quadro"
+        autocomplete="off"
+        [value]="store.query()"
+        (input)="store.query.set(search.value)"
+      />
+      <div class="filters" role="group" aria-label="Filtrar">
+        @for (option of filters; track option) {
+          <button
+            type="button"
+            [attr.aria-pressed]="store.filter() === option"
+            (click)="store.filter.set(option)"
+          >
+            {{ option }}
+          </button>
+        }
+      </div>
+      @if (store.canCreate()) {
+        <button class="primary" type="button" (click)="startCreating()">Nova oportunidade</button>
+      }
+    }
+  </header>
+
+  <div class="work">
+    <div class="board" [attr.aria-busy]="store.loading()">
+      @if (showingTasks() && store.pipelineId()) {
+        <app-task-list (opened)="openTask($event)" />
+      } @else if (store.view().length) {
+        <div class="columns" [style.--n]="store.view().length">
+          @for (column of store.view(); track column.stage.id) {
+            <app-board-column
+              [column]="column"
+              [now]="store.now()"
+              [selectedId]="store.selected()?.opportunity?.id"
+              [draggable]="draggable"
+              (opened)="open($event)"
+              (dragged)="drag($event)"
+              (dropped)="drop(column.stage.id)"
+            />
+          }
+        </div>
+      } @else if (store.loading()) {
+        <p class="empty">Carregando…</p>
+      } @else if (!store.error()) {
+        <p class="empty">
+          {{
+            store.organizations().length
+              ? 'Esta clínica ainda não tem um funil ativo.'
+              : 'Você ainda não tem acesso a nenhuma clínica. Fale com a gestão.'
+          }}
+        </p>
+      }
+    </div>
+    @if (creating()) {
+      <app-new-opportunity class="panel" (closed)="creating.set(false)" />
+    } @else if (store.selected()) {
+      <app-opportunity-panel class="panel" />
+    }
+  </div>
+
+  <footer>
+    @if (store.error()) {
+      <p class="error" role="alert">{{ store.error() }}</p>
+    }
+    <p role="status">{{ store.status() }}</p>
+  </footer>
+</main>

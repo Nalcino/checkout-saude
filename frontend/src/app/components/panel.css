@@ -1,0 +1,94 @@
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 22px;
+  border-left: 1px solid var(--line);
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+h2 {
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+a,
+.close {
+  color: var(--link);
+}
+
+.close {
+  min-height: 44px;
+  margin: -10px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.value {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fact span,
+li span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.note,
+.loss {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--board);
+}
+
+.loss,
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+section {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+h3 {
+  margin-bottom: 10px;
+  font-size: 16px;
+}
+
+section form {
+  margin-bottom: 16px;
+  gap: 10px;
+}
+
+.written {
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

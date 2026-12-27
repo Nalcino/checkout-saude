@@ -1,0 +1,39 @@
+@for (group of store.taskGroups(); track group.name) {
+  <section [attr.aria-label]="group.name">
+    <h2>
+      {{ group.name }} <span>{{ group.tasks.length }}</span>
+    </h2>
+    <ul [class.late]="group.name === 'Atrasadas'">
+      @for (task of group.tasks; track task.id) {
+        <li [class.selected]="task.opportunity_id === store.selected()?.opportunity?.id">
+          <button class="open" type="button" (click)="opened.emit(task)">
+            <b>{{ task.title }}</b>
+            <span>
+              {{ task.contact_name
+              }}{{ store.onlyMine() ? '' : ' · ' + (task.owner_name ?? 'Sem responsável') }}
+            </span>
+          </button>
+          <time [attr.datetime]="task.due_at">{{ due(task.due_at, store.now()) }}</time>
+          @if (editable()) {
+            <button
+              class="secondary"
+              type="button"
+              [attr.aria-label]="'Concluir: ' + task.title"
+              [disabled]="store.busy()"
+              (click)="finish(task)"
+            >
+              Concluir
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+} @empty {
+  @if (!store.loading() && !store.error()) {
+    <p>Nenhuma tarefa pendente. Abra uma oportunidade no funil para criar a próxima.</p>
+  }
+}
+@if (store.tasks().length === 100) {
+  <p>Mostrando as 100 mais urgentes.</p>
+}

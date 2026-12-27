@@ -1,0 +1,51 @@
+<h3>Próximas ações</h3>
+@for (task of store.selected()?.tasks; track task.id) {
+  <div class="task" [class.late]="isLate(task.due_at, store.now())">
+    <p>
+      <b>{{ task.title }}</b>
+      <span
+        >{{ isLate(task.due_at, store.now()) ? 'Atrasada: ' : ''
+        }}{{ due(task.due_at, store.now()) }}</span
+      >
+    </p>
+    @if (editable()) {
+      <div class="actions">
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="store.busy()"
+          (click)="store.finishTask(card(), task)"
+        >
+          Concluir
+        </button>
+        <button class="secondary" type="button" (click)="start(task)">Remarcar</button>
+      </div>
+    }
+  </div>
+} @empty {
+  <p class="none">Nenhuma tarefa pendente.</p>
+}
+
+@if (editable()) {
+  @if (draft(); as form) {
+    <form (submit)="save($event, title.value, when.value)">
+      <label class="field">
+        {{ form.task ? 'Tarefa' : 'Nova tarefa' }}
+        <input #title maxlength="120" autocomplete="off" [value]="form.title" />
+      </label>
+      <label class="field">
+        Quando
+        <input #when type="datetime-local" [value]="form.due" />
+      </label>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <div class="actions">
+        <button class="primary" type="submit" [disabled]="store.busy()">Salvar tarefa</button>
+        <button class="secondary" type="button" (click)="draft.set(null)">Cancelar</button>
+      </div>
+    </form>
+  } @else {
+    <button class="secondary" type="button" (click)="start(null)">Nova tarefa</button>
+  }
+}

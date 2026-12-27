@@ -1,0 +1,100 @@
+/* Estrutura comum das páginas internas. */
+:host {
+  display: flex;
+  min-height: 100vh;
+}
+
+.clinic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #b9cbdc;
+  font-size: 13px;
+}
+
+.clinic select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #40607f;
+  border-radius: 8px;
+  background: var(--navy-2);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+main > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 28px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0 auto 0 -4px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.panel {
+  flex: 0 0 320px;
+}
+
+footer {
+  min-height: 45px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  :host {
+    flex-direction: column;
+  }
+
+  main > header {
+    padding: 16px;
+  }
+
+  .panel {
+    position: fixed;
+    z-index: 2;
+    inset: 0;
+    padding-bottom: 60px;
+    overflow-y: auto;
+    background: #fff;
+  }
+
+  /* Acima do painel: é aqui que aparecem os erros e as confirmações. */
+  footer {
+    position: fixed;
+    z-index: 3;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: #fff;
+  }
+
+  main {
+    padding-bottom: 45px;
+  }
+}
