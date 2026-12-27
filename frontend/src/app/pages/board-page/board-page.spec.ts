@@ -50,9 +50,13 @@ describe('BoardPage', () => {
         },
       ],
     });
-    http
-      .expectOne(`${CONTACTS}/c1`)
-      .flush({ id: 'c1', name: 'José Lima', phone: '11955550142', email: null });
+    http.expectOne(`${CONTACTS}/c1`).flush({
+      id: 'c1',
+      name: 'José Lima',
+      phone: '11955550142',
+      email: null,
+      consent: 'unknown',
+    });
     await render();
   }
 
@@ -197,7 +201,8 @@ describe('BoardPage', () => {
       a.textContent!.includes('tarefas'),
     );
     expect(link!.querySelector('b')!.textContent).toBe('1');
-    (link as HTMLElement).click();
+    expect(link!.getAttribute('href')).toContain('ver=tarefas');
+    fixture.componentRef.setInput('ver', 'tarefas');
     await render();
     expect(page.querySelector('app-task-list')!.textContent).toContain('Atrasadas');
     await click('Concluir');
@@ -217,6 +222,23 @@ describe('BoardPage', () => {
     for (const text of ['Concluir', 'Nova tarefa', 'Salvar anotação']) {
       expect(button(text)).toBeUndefined();
     }
+  });
+
+  it('registra a recusa de contato e volta atrás se a API não aceitar', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    const select = [...page.querySelectorAll<HTMLSelectElement>('aside select')].find(
+      (s) => s.options[2]?.value === 'refused',
+    )!;
+    select.value = 'refused';
+    select.dispatchEvent(new Event('change'));
+    const request = http.expectOne(`${CONTACTS}/c1/consent`);
+    expect(request.request.body).toEqual({ consent: 'refused' });
+    request.flush(failure('Não'), { status: 403, statusText: 'Forbidden' });
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(select.value).toBe('unknown');
   });
 
   it('confere o formulário antes de enviar', async () => {

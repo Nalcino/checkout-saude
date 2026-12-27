@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { signedIn } from './services/session';
+import { signedIn, staffOnly } from './services/session';
 
 export const routes: Routes = [
   {
@@ -18,6 +18,25 @@ export const routes: Routes = [
     title: 'Funil · ANX',
     canActivate: [signedIn],
     loadComponent: () => import('./pages/board-page/board-page').then((m) => m.BoardPage),
+  },
+  {
+    path: 'leads',
+    title: 'Entrada de leads · ANX',
+    canActivate: [staffOnly],
+    loadComponent: () => import('./pages/leads-page/leads-page').then((m) => m.LeadsPage),
+  },
+  {
+    path: 'clinicas',
+    title: 'Clínicas · ANX',
+    canActivate: [staffOnly],
+    loadComponent: () =>
+      import('./pages/organizations-page/organizations-page').then((m) => m.OrganizationsPage),
+  },
+  {
+    path: 'usuarios',
+    title: 'Usuários · ANX',
+    canActivate: [staffOnly],
+    loadComponent: () => import('./pages/accounts-page/accounts-page').then((m) => m.AccountsPage),
   },
   { path: '**', redirectTo: '' },
 ];

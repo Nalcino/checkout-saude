@@ -4,6 +4,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY = 64 * 1024
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Chamada por sistemas externos com um código próprio, e não com o cookie: não há CSRF.
+EXTERNAL_PATHS = {"/leads"}
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -36,7 +38,8 @@ class SecurityMiddleware:
 
         if scope["method"] not in SAFE_METHODS:
             # Outro site não consegue enviar este cabeçalho: a API não libera CORS.
-            if Headers(scope=scope).get("x-requested-with") != "checkout":
+            external = scope["path"] in EXTERNAL_PATHS
+            if not external and Headers(scope=scope).get("x-requested-with") != "checkout":
                 response = _error(403, "Requisição recusada: falta o cabeçalho X-Requested-With")
                 await response(scope, receive, secure_send)
                 return

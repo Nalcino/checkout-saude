@@ -1,6 +1,8 @@
+import { Location } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
 import { Session } from '../../services/session';
@@ -22,6 +24,22 @@ export class InvitePage {
     password: new FormControl('', { nonNullable: true }),
     repeated: new FormControl('', { nonNullable: true }),
   });
+
+  /** O link traz o código depois do #, parte que o navegador não envia ao servidor. */
+  protected readonly fromLink = signal(false);
+
+  constructor() {
+    const location = inject(Location);
+    inject(ActivatedRoute)
+      .fragment.pipe(takeUntilDestroyed())
+      .subscribe((token) => {
+        if (!token) return;
+        this.form.controls.token.setValue(token);
+        this.fromLink.set(true);
+        // Tira o código da barra de endereço e do histórico.
+        location.replaceState('/convite');
+      });
+  }
 
   protected async submit(): Promise<void> {
     if (this.sending()) return;

@@ -1,0 +1,38 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+app-import-sheet,
+.sources {
+  max-width: 880px;
+}
+
+.sources {
+  padding: 0;
+  border: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.title h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+pre {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--board);
+  font-size: 13px;
+}

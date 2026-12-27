@@ -45,6 +45,7 @@ class Task(Base):
     title: Mapped[str] = mapped_column(EncryptedText)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    # Vazio nas tarefas criadas por uma integração.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     done_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

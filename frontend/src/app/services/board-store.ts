@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import {
   Column,
+  Consent,
   Contact,
   LossReason,
   Opportunity,
@@ -273,6 +274,12 @@ export class BoardStore {
   addNote(card: Opportunity, text: string): Promise<boolean> {
     return this.change(card, 'Anotação salva no histórico.', (org) =>
       this.api.addNote(org, card.id, text),
+    );
+  }
+
+  setConsent(card: Opportunity, consent: Consent): Promise<boolean> {
+    return this.change(card, 'Autorização de contato atualizada.', (org) =>
+      this.api.setConsent(org, card.contact_id, consent),
     );
   }
 

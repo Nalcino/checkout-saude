@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.model import LossReason, OpportunityStatus, Pipeline, Stage, User
 from app.model.errors import ConflictError, InvalidError, NotFoundError
 from app.repository.audit_repository import AuditRepository
+from app.repository.lead_source_repository import LeadSourceRepository
 from app.repository.pipeline_repository import PipelineRepository
 from app.service.crm_rules import DEFAULT_LOSS_REASONS, DEFAULT_PIPELINES, stages_error
 
@@ -71,6 +72,8 @@ class PipelineService:
         open_count = self.pipelines.count_by_stage(pipeline.id, OpportunityStatus.OPEN)
         if not active and open_count:
             raise ConflictError("O funil ainda tem oportunidades abertas")
+        if not active and LeadSourceRepository(self.db, self.organization_id).feeds(pipeline.id):
+            raise ConflictError("Uma integração envia leads para este funil. Desative-a antes")
         for stage_id in set(current) - set(kept):
             if open_count.get(stage_id):
                 stage_name = current[stage_id].name

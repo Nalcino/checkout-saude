@@ -1,0 +1,195 @@
+<app-main-nav current="accounts" />
+
+<ng-template #clinics>
+  @if (role() === 'operator') {
+    <fieldset>
+      <legend>Clínicas</legend>
+      @for (option of organizations(); track option.id) {
+        <label class="check">
+          <input
+            #box
+            type="checkbox"
+            [checked]="chosen().includes(option.id)"
+            (change)="toggle(option.id, box.checked)"
+          />
+          {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+        </label>
+      } @empty {
+        <p class="hint">Nenhuma clínica cadastrada ainda.</p>
+      }
+    </fieldset>
+  } @else if (role() === 'client') {
+    <label class="field">
+      Clínica
+      <select #clinic (change)="chosen.set(clinic.value ? [clinic.value] : [])">
+        <option value="" [selected]="!chosen().length">Escolha</option>
+        @for (option of organizations(); track option.id) {
+          <option [value]="option.id" [selected]="chosen().includes(option.id)">
+            {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+          </option>
+        }
+      </select>
+    </label>
+    <p class="hint">Só consulta: não altera o funil.</p>
+  } @else {
+    <p class="note">Este perfil acessa <b>todas as clínicas</b>.</p>
+  }
+</ng-template>
+
+<main>
+  <header>
+    <h1>Usuários</h1>
+    <button class="primary" type="button" (click)="startCreating()">Novo usuário</button>
+  </header>
+
+  <div class="work">
+    <div class="list">
+      @if (accounts(); as list) {
+        @if (list.length) {
+          <ul>
+            @for (item of list; track item.id) {
+              <li>
+                <button
+                  class="row"
+                  type="button"
+                  [attr.aria-expanded]="item.id === opened()"
+                  (click)="open(item.id)"
+                >
+                  <span class="who">
+                    <b>{{ item.name }}</b>
+                    <span>{{ item.email }}</span>
+                  </span>
+                  <span class="where">{{ roles[item.role] }} · {{ where(item) }}</span>
+                  @if (!item.active) {
+                    <span class="off">Desativada</span>
+                  } @else if (item.pending) {
+                    <span class="state">Convite pendente</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>Nenhum usuário ainda. Crie o primeiro operador ou cliente.</p>
+        }
+      } @else if (!action.error()) {
+        <p>Carregando…</p>
+      }
+    </div>
+
+    @if (creating()) {
+      <aside class="panel" aria-label="Novo usuário">
+        <header>
+          <h2>Novo usuário</h2>
+          <button class="close" type="button" (click)="open('')">Fechar</button>
+        </header>
+        <form novalidate autocomplete="off" (submit)="create($event, name.value, email.value)">
+          <label class="field">Nome<input #name maxlength="120" /></label>
+          <label class="field">E-mail<input #email type="email" maxlength="254" /></label>
+          <label class="field">
+            Perfil
+            <select #picked (change)="pickRole(picked.value)">
+              @for (option of manageable(); track option) {
+                <option [value]="option" [selected]="option === newRole()">
+                  {{ roles[option] }}
+                </option>
+              }
+            </select>
+          </label>
+          <ng-container [ngTemplateOutlet]="clinics" />
+          <p class="hint">Confira os dados: e-mail e perfil não podem ser alterados depois.</p>
+          <button class="primary" type="submit" [disabled]="action.busy()">
+            Criar e gerar convite
+          </button>
+        </form>
+      </aside>
+    } @else if (selected()) {
+      @let item = selected()!;
+      <aside class="panel" [attr.aria-label]="item.name">
+        <header>
+          <div>
+            <h2>{{ item.name }}</h2>
+            <p>{{ item.email }}</p>
+            <p>{{ roles[item.role] }}</p>
+          </div>
+          <button class="close" type="button" (click)="open('')">Fechar</button>
+        </header>
+
+        @if (invite(); as current) {
+          <div class="note stack">
+            <label class="field">
+              Link do convite
+              <input #link readonly [value]="current.link" (focus)="link.select()" />
+            </label>
+            <button class="primary" type="button" (click)="copy(link)">Copiar link</button>
+            <p>
+              Envie só para {{ item.name }}: quem abrir o link cria a senha desta conta. Ele
+              funciona uma vez, vale por {{ current.hours }} horas e não será mostrado de novo.
+            </p>
+          </div>
+        }
+
+        @if (item.role === 'operator' || item.role === 'client') {
+          <form (submit)="link($event, item)">
+            <ng-container [ngTemplateOutlet]="clinics" />
+            <button class="secondary" type="submit" [disabled]="action.busy()">
+              Salvar {{ item.role === 'client' ? 'clínica' : 'clínicas' }}
+            </button>
+          </form>
+        } @else {
+          <ng-container [ngTemplateOutlet]="clinics" />
+        }
+
+        <section class="stack">
+          @if (!item.active) {
+            <p>Esta conta está sem acesso.</p>
+            <button
+              class="secondary"
+              type="button"
+              [disabled]="action.busy()"
+              (click)="setActive(item, true)"
+            >
+              Reativar conta
+            </button>
+          } @else if (confirming()) {
+            <p>
+              {{ item.name }} perde o acesso na hora. Nada é apagado, e você pode reativar depois.
+            </p>
+            <button
+              class="primary danger"
+              type="button"
+              [disabled]="action.busy()"
+              (click)="setActive(item, false)"
+            >
+              Confirmar desativação
+            </button>
+            <button class="secondary" type="button" (click)="confirming.set(false)">
+              Cancelar
+            </button>
+          } @else {
+            <button
+              class="secondary"
+              type="button"
+              [disabled]="action.busy()"
+              (click)="renewInvite(item)"
+            >
+              {{ item.pending ? 'Gerar novo convite' : 'Gerar link para trocar a senha' }}
+            </button>
+            @if (item.id !== session.user()?.id) {
+              <button class="secondary danger" type="button" (click)="confirming.set(true)">
+                Desativar conta
+              </button>
+            }
+          }
+        </section>
+      </aside>
+    }
+  </div>
+
+  <footer>
+    @if (action.error()) {
+      <p class="error" role="alert">{{ action.error() }}</p>
+    }
+    <p role="status">{{ action.status() }}</p>
+  </footer>
+</main>

@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.controller.deps import ActiveTenant, Commercial, CurrentUser, Db, Tenant
-from app.controller.schemas import ContactIn, ContactOut, ContactSearchIn
+from app.controller.schemas import ConsentIn, ContactIn, ContactOut, ContactSearchIn
 from app.service.contact_service import ContactService
 
 router = APIRouter(prefix="/organizations/{organization_id}/contacts", tags=["Contatos"])
@@ -50,4 +50,12 @@ def edit_contact(
     organization: ActiveTenant, contact_id: uuid.UUID, body: ContactIn, user: Commercial, db: Db
 ) -> ContactOut:
     contact = ContactService(db, organization).edit(user, contact_id, **body.model_dump())
+    return ContactOut.model_validate(contact)
+
+
+@router.put("/{contact_id}/consent")
+def set_contact_consent(
+    organization: ActiveTenant, contact_id: uuid.UUID, body: ConsentIn, user: Commercial, db: Db
+) -> ContactOut:
+    contact = ContactService(db, organization).set_consent(user, contact_id, body.consent)
     return ContactOut.model_validate(contact)

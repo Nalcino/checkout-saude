@@ -3,6 +3,7 @@
 import unicodedata
 import uuid
 
+from app.model.contact import Consent
 from app.model.errors import ConflictError, ForbiddenError
 from app.model.opportunity import OpportunityStatus
 from app.model.user import Role
@@ -58,6 +59,17 @@ def stages_error(stages: list[tuple[str, bool]]) -> str | None:
     if stages[0][1]:
         return "A primeira etapa não pode ser de ganho"
     return None
+
+
+def merged_consent(current: str, incoming: str) -> str:
+    """Autorização depois de uma planilha ou integração.
+
+    Uma recusa só é desfeita por uma pessoa, na tela: uma planilha antiga não pode liberar
+    o contato com quem pediu para não ser procurado.
+    """
+    if incoming == Consent.UNKNOWN or current == Consent.REFUSED:
+        return current
+    return incoming
 
 
 def normalize(value: str) -> str:

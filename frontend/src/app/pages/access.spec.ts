@@ -1,14 +1,17 @@
+import { Location } from '@angular/common';
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { Session } from '../services/session';
 import { failure, settle, setUp, user } from '../testing';
 import { InvitePage } from './invite-page/invite-page';
 import { LoginPage } from './login-page/login-page';
 
 describe('acesso', () => {
-  async function open<T>(component: Type<T>) {
-    const http = setUp(null);
+  async function open<T>(component: Type<T>, fragment: string | null = null) {
+    const route = { provide: ActivatedRoute, useValue: { fragment: of(fragment) } };
+    const http = setUp(null, [route]);
     const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(component);
     fixture.autoDetectChanges();
@@ -49,6 +52,16 @@ describe('acesso', () => {
     expect(page.querySelector('[role=alert]')!.textContent).toBe('E-mail ou senha inválidos');
     expect(page.querySelector<HTMLInputElement>('[type=password]')!.value).toBe('');
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it('usa o código do link e o tira do endereço', async () => {
+    const { http, page, send } = await open(InvitePage, 'segredo');
+    expect(page.querySelector('[formControlName=token]')).toBeNull();
+    expect(TestBed.inject(Location).path(true)).toBe('/convite');
+    await send({ password: 'uma frase longa', repeated: 'uma frase longa' });
+    const request = http.expectOne('/api/auth/accept-invite');
+    expect(request.request.body.token).toBe('segredo');
+    request.flush(null);
   });
 
   it('troca o convite por uma senha', async () => {

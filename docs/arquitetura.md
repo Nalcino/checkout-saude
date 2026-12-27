@@ -54,11 +54,41 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - Anotações não podem ser editadas nem apagadas. **O cliente da clínica também as lê.**
 - As datas são gravadas com fuso e exibidas no horário de quem usa.
 
+## Entrada de leads
+
+Há dois caminhos, com as mesmas regras: a planilha e as integrações.
+
+- **Ninguém é duplicado.** Quem já tem uma oportunidade aberta no funil não ganha outra. Importar a mesma planilha duas vezes não muda nada.
+- **O cadastro existente não é alterado**, exceto pela autorização de contato.
+- **Uma recusa de contato só é desfeita por uma pessoa**, na tela. Planilha e integração nunca a revertem.
+- Toda autorização guarda a data e a origem. Toda oportunidade guarda por onde chegou.
+
+**Planilha.** O navegador lê o CSV e envia lotes de até 100 linhas. O arquivo inteiro não chega ao servidor, e uma falha no meio pode ser retomada. Só a gestão importa.
+
+**Integrações.** Cada sistema recebe um código próprio, exibido uma vez e guardado como hash:
+
+```
+POST /api/leads
+Authorization: Bearer CÓDIGO
+
+{"name": "Maria Souza", "phone": "11 95555-0100", "title": "Clareamento", "consent": true, "external_id": "123"}
+```
+
+- `202`: recebido. A resposta não diz se a pessoa já era cadastrada.
+- `400`: algum campo é inválido. `401`: código inválido, desativado ou de clínica desativada. `429`: mais de 120 leads em um minuto.
+- Reenviar o mesmo `external_id` não duplica. Sem telefone, o e-mail identifica a pessoa.
+- `consent: false` registra uma recusa. Omita o campo se o formulário não pergunta.
+- Quem já está no funil gera uma tarefa "Retornar", para o novo contato não passar despercebido.
+- O código fica no servidor de quem envia, nunca no código de uma página.
+- O código só abre esta rota, e o próprio banco (migration `0005`) limita o que ele enxerga à clínica dele.
+
 ## Tela
 
 - **Mesma origem:** o nginx entrega o Angular e repassa `/api` para a API. Não há CORS.
 - **As permissões são da API.** A tela só esconde o que a API recusaria.
 - **Dados pessoais ficam só na memória da página.** Nada vai para `localStorage`, e a URL só leva os ids da clínica e do funil.
+- **O código do convite vai depois do `#` no link** (`/convite#código`). O navegador não envia essa parte ao servidor, então ela não chega aos logs, e a página a tira do endereço ao abrir.
+- **O convite aparece uma única vez**, para quem o gerou. O banco guarda só o hash.
 - **Uma alteração recusada recarrega o quadro**, para mostrar a posição real do card.
 - **Reenviar o formulário não duplica:** todas as tentativas levam o mesmo `request_id`.
 
@@ -89,6 +119,6 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - [x] 1. Clínicas, usuários e perfis, com isolamento
 - [x] 2. Contatos, funis e oportunidades (API)
 - [x] 3. Tarefas e histórico
-- [ ] 4. Importação por CSV e webhook de leads
+- [x] 4. Importação por CSV e webhook de leads
 - [ ] 5. Dashboard básico
-- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2 (prontas: acesso, quadro e tarefas)
+- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2 (prontas: acesso, quadro, tarefas, clínicas, usuários e entrada de leads)

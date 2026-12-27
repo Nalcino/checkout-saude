@@ -15,7 +15,7 @@ make up
 make admin name="Ana" email=ana@exemplo.com
 ```
 
-O segundo comando cria o superadministrador e mostra um convite de uso único. Use-o em http://localhost:4200/convite para criar a senha e entre em http://localhost:4200.
+O segundo comando cria o superadministrador e mostra um convite de uso único. Use-o em http://localhost:4200/convite para criar a senha e entre em http://localhost:4200. As demais contas são criadas na tela, em **Usuários**.
 
 A API fica em http://localhost:8000, com documentação interativa em http://localhost:8000/docs. Clínicas e usuários ainda são cadastrados por ela.
 
@@ -48,7 +48,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 │   ├── migrations/       # evolução do banco (Alembic)
 │   └── tests/            # testes, separados por camada
 ├── frontend/src/app/
-│   ├── pages/            # telas: entrar, convite e quadro
+│   ├── pages/            # telas: entrar, convite, quadro, entrada de leads, clínicas e usuários
 │   ├── components/       # partes do quadro
 │   ├── services/         # chamadas à API, sessão e estado do quadro
 │   └── models/           # formatos dos dados

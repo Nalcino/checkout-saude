@@ -40,7 +40,7 @@ class StageTotal:
 class EventRow:
     at: datetime
     kind: str
-    actor_name: str
+    actor_name: str | None
     from_stage: str | None
     to_stage: str | None
     note: str | None
@@ -138,6 +138,22 @@ class OpportunityRepository:
         )
         return {row[0]: StageTotal(row[1], int(row[2])) for row in self.db.execute(query)}
 
+    def open_of(self, contact_id: uuid.UUID, pipeline_id: uuid.UUID) -> Opportunity | None:
+        query = select(Opportunity).where(
+            Opportunity.organization_id == self.organization_id,
+            Opportunity.contact_id == contact_id,
+            Opportunity.pipeline_id == pipeline_id,
+            Opportunity.status == OpportunityStatus.OPEN,
+        )
+        return self.db.scalar(query.order_by(Opportunity.created_at.desc()).limit(1))
+
+    def was_recorded(self, request_id: uuid.UUID) -> bool:
+        query = select(OpportunityEvent.id).where(
+            OpportunityEvent.organization_id == self.organization_id,
+            OpportunityEvent.request_id == request_id,
+        )
+        return self.db.scalar(query) is not None
+
     def events(self, opportunity_id: uuid.UUID) -> "list[EventRow]":
         origin, target = aliased(Stage), aliased(Stage)
         query = (
@@ -149,7 +165,7 @@ class OpportunityRepository:
                 target.name,
                 OpportunityEvent.note,
             )
-            .join(User, User.id == OpportunityEvent.actor_id)
+            .outerjoin(User, User.id == OpportunityEvent.actor_id)
             .outerjoin(origin, origin.id == OpportunityEvent.from_stage_id)
             .outerjoin(target, target.id == OpportunityEvent.to_stage_id)
             .where(

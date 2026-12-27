@@ -31,6 +31,7 @@ export const card = (changes: Partial<Opportunity> = {}): Opportunity => ({
   pipeline_id: 'p1',
   stage_id: 's1',
   loss_reason_id: null,
+  source: null,
   next_task: null,
   ...changes,
 });

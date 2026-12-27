@@ -66,6 +66,8 @@ class Opportunity(Base):
     owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # Cifrado: costuma dizer o procedimento de interesse, que é dado de saúde.
     title: Mapped[str] = mapped_column(EncryptedText)
+    # Por onde chegou: planilha ou integração. Vazia quando foi cadastrada na tela.
+    source: Mapped[str | None] = mapped_column(String(80))
     value_cents: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(10), default=OpportunityStatus.OPEN)
     loss_reason_id: Mapped[uuid.UUID | None]
@@ -84,6 +86,8 @@ class OpportunityEvent(Base):
             ["opportunities.organization_id", "opportunities.id"],
             name="fk_opportunity_events_opportunity",
         ),
+        # O mesmo lead reenviado por uma integração é registrado uma vez só.
+        UniqueConstraint("organization_id", "request_id", name="uq_opportunity_events_request"),
         Index("ix_opportunity_events_opportunity", "opportunity_id", "id"),
     )
 
@@ -91,7 +95,9 @@ class OpportunityEvent(Base):
     organization_id: Mapped[uuid.UUID]
     opportunity_id: Mapped[uuid.UUID]
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    request_id: Mapped[uuid.UUID | None]
+    # Vazio quando quem agiu foi uma integração.
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(20))
     from_stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stages.id"))
     to_stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stages.id"))

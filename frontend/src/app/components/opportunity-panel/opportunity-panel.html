@@ -21,6 +21,31 @@
   <p class="fact">
     <span>Responsável</span> <b>{{ card().owner_name ?? 'Sem responsável' }}</b>
   </p>
+  <p class="fact">
+    <span>Origem</span> <b>{{ card().source ?? 'Cadastro na tela' }}</b>
+  </p>
+  @if (store.contact(); as person) {
+    <div class="fact">
+      @if (person.consent === 'refused') {
+        <p class="error">Pediu para não ser contatado.</p>
+      }
+      <label class="field">
+        Autorizou contato?
+        <select
+          #consent
+          [disabled]="!editable() || store.busy()"
+          (change)="setConsent(consent, person.consent)"
+        >
+          <option value="unknown" [selected]="person.consent === 'unknown'">Não sei</option>
+          <option value="granted" [selected]="person.consent === 'granted'">Sim</option>
+          <option value="refused" [selected]="person.consent === 'refused'">Não</option>
+        </select>
+      </label>
+      @if (person.consent_at) {
+        <span>{{ person.consent_origin }}, {{ person.consent_at | date: 'dd/MM/yyyy' }}</span>
+      }
+    </div>
+  }
 
   @if (card().status === 'lost') {
     <p class="note">
@@ -110,7 +135,10 @@
           @if (event.note) {
             <p class="written">{{ event.note }}</p>
           }
-          <span>{{ event.actor_name }}, {{ event.at | date: 'dd/MM/yyyy HH:mm' }}</span>
+          <span
+            >{{ event.actor_name ?? 'Entrada automática' }},
+            {{ event.at | date: 'dd/MM/yyyy HH:mm' }}</span
+          >
         </li>
       }
     </ol>

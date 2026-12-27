@@ -41,6 +41,10 @@ class User(Base):
         secondary=Membership.__table__, order_by=Organization.name
     )
 
+    @property
+    def pending(self) -> bool:
+        return self.password_hash is None
+
 
 class AuthSession(Base):
     __tablename__ = "sessions"

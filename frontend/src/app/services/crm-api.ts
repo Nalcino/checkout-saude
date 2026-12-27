@@ -2,9 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  Account,
   Column,
+  Consent,
   Contact,
+  ImportBatch,
+  Invite,
+  LeadSource,
   LossReason,
+  NewAccount,
   NewOpportunity,
   Opportunity,
   OpportunityDetail,
@@ -12,6 +18,7 @@ import {
   Organization,
   PendingTask,
   Pipeline,
+  RowResult,
   Task,
   User,
 } from '../models/crm.model';
@@ -28,6 +35,20 @@ export class CrmApi {
     this.post<void>('/auth/accept-invite', { token, password });
 
   organizations = () => this.get<Organization[]>('/organizations');
+  createOrganization = (name: string) => this.post<Organization>('/organizations', { name });
+  renameOrganization = (id: string, name: string) =>
+    this.put<Organization>(`/organizations/${id}`, { name });
+  activateOrganization = (id: string, active: boolean) =>
+    this.put<Organization>(`/organizations/${id}/active`, { active });
+
+  accounts = () => this.get<Account[]>('/users');
+  createAccount = (body: NewAccount) => this.post<Invite & { user: Account }>('/users', body);
+  linkAccount = (id: string, organization_ids: string[]) =>
+    this.put<Account>(`/users/${id}/organizations`, { organization_ids });
+  inviteAccount = (id: string) => this.post<Invite>(`/users/${id}/invite`, {});
+  activateAccount = (id: string, active: boolean) =>
+    this.put<Account>(`/users/${id}/active`, { active });
+
   pipelines = (org: string) => this.get<Pipeline[]>(`/organizations/${org}/pipelines`);
   lossReasons = (org: string) => this.get<LossReason[]>(`/organizations/${org}/loss-reasons`);
   board = (org: string, pipeline: string) =>
@@ -43,6 +64,22 @@ export class CrmApi {
     this.post<Contact[]>(`/organizations/${org}/contacts/search`, { phone });
   createContact = (org: string, name: string, phone: string) =>
     this.post<Contact>(`/organizations/${org}/contacts`, { name, phone });
+
+  setConsent = (org: string, id: string, consent: Consent) =>
+    this.put<Contact>(`/organizations/${org}/contacts/${id}/consent`, { consent });
+
+  importRows = (org: string, body: ImportBatch) =>
+    this.post<RowResult[]>(`/organizations/${org}/imports`, body);
+  leadSources = (org: string) => this.get<LeadSource[]>(`/organizations/${org}/lead-sources`);
+  createLeadSource = (org: string, name: string, pipeline_id: string) =>
+    this.post<{ source: LeadSource; token: string }>(`/organizations/${org}/lead-sources`, {
+      name,
+      pipeline_id,
+    });
+  activateLeadSource = (org: string, id: string, active: boolean) =>
+    this.put<LeadSource>(`/organizations/${org}/lead-sources/${id}/active`, { active });
+  renewLeadToken = (org: string, id: string) =>
+    this.post<{ token: string }>(`/organizations/${org}/lead-sources/${id}/token`, {});
 
   opportunity = (org: string, id: string) =>
     this.get<OpportunityDetail>(`/organizations/${org}/opportunities/${id}`);

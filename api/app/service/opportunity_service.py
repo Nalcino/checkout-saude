@@ -78,7 +78,36 @@ class OpportunityService:
         """Entra na primeira etapa. Criada por um operador, já fica com ele."""
         if not self.contacts.get(contact_id):
             raise InvalidError("Contato não encontrado", "contact_id")
-        first = self._active_stages(pipeline_id)[0]
+        first = self.active_stages(pipeline_id)[0]
+        opportunity = self.add(
+            request_id=request_id,
+            contact_id=contact_id,
+            pipeline_id=pipeline_id,
+            stage_id=first.id,
+            owner_id=actor.id if actor.role == Role.OPERATOR else None,
+            title=title,
+            value_cents=value_cents,
+        )
+        try:
+            self.db.flush()
+        except IntegrityError as error:
+            self.db.rollback()
+            raise ConflictError("Esta oportunidade já foi enviada", "request_id") from error
+        return self.save(actor, opportunity, "created", to_stage=first.id)
+
+    def add(
+        self,
+        *,
+        request_id: uuid.UUID,
+        contact_id: uuid.UUID,
+        pipeline_id: uuid.UUID,
+        stage_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        title: str,
+        value_cents: int | None,
+        source: str | None = None,
+    ) -> Opportunity:
+        """Só prepara a oportunidade: quem chama grava e registra no histórico."""
         now = datetime.now(UTC)
         opportunity = Opportunity(
             id=uuid.uuid4(),
@@ -86,21 +115,23 @@ class OpportunityService:
             organization_id=self.organization_id,
             contact_id=contact_id,
             pipeline_id=pipeline_id,
-            stage_id=first.id,
-            owner_id=actor.id if actor.role == Role.OPERATOR else None,
+            stage_id=stage_id,
+            owner_id=owner_id,
             title=title,
             value_cents=value_cents,
+            source=source,
             status=OpportunityStatus.OPEN,
             created_at=now,
             stage_changed_at=now,
         )
         self.db.add(opportunity)
-        try:
-            self.db.flush()
-        except IntegrityError as error:
-            self.db.rollback()
-            raise ConflictError("Esta oportunidade já foi enviada", "request_id") from error
-        return self.save(actor, opportunity, "created", to_stage=first.id)
+        return opportunity
+
+    def open_of(self, contact_id: uuid.UUID, pipeline_id: uuid.UUID) -> Opportunity | None:
+        return self.opportunities.open_of(contact_id, pipeline_id)
+
+    def was_recorded(self, request_id: uuid.UUID) -> bool:
+        return self.opportunities.was_recorded(request_id)
 
     def edit(
         self, actor: User, opportunity_id: uuid.UUID, *, title: str, value_cents: int | None
@@ -123,7 +154,7 @@ class OpportunityService:
             raise ConflictError("Outra pessoa já moveu esta oportunidade. Confira a etapa atual")
         if to_stage_id == from_stage_id:
             return self._card(opportunity_id)
-        stages = {s.id: s for s in self._active_stages(opportunity.pipeline_id)}
+        stages = {s.id: s for s in self.active_stages(opportunity.pipeline_id)}
         target = stages.get(to_stage_id)
         if not target:
             raise InvalidError("Etapa não encontrada neste funil", "to_stage_id")
@@ -151,7 +182,7 @@ class OpportunityService:
         opportunity = self.locked(actor, opportunity_id)
         if opportunity.status != OpportunityStatus.LOST:
             raise ConflictError("Só uma oportunidade perdida pode ser reaberta")
-        stages = self._active_stages(opportunity.pipeline_id)
+        stages = self.active_stages(opportunity.pipeline_id)
         if opportunity.stage_id not in {s.id for s in stages if not s.won}:
             opportunity.stage_id = stages[0].id  # a etapa antiga foi removida do funil
         opportunity.status = OpportunityStatus.OPEN
@@ -190,7 +221,7 @@ class OpportunityService:
             opportunity.owner_id = actor.id
         return opportunity
 
-    def _active_stages(self, pipeline_id: uuid.UUID) -> "list[Stage]":
+    def active_stages(self, pipeline_id: uuid.UUID) -> "list[Stage]":
         pipeline = self.pipelines.get_locked(pipeline_id, shared=True)
         if not pipeline or not pipeline.active:
             raise InvalidError("Funil não encontrado ou desativado", "pipeline_id")
@@ -207,17 +238,39 @@ class OpportunityService:
         note: str | None = None,
     ) -> Card:
         """Grava a mudança e o registro dela no histórico, juntos."""
+        self.record(
+            opportunity.id,
+            kind,
+            actor_id=actor.id,
+            from_stage=from_stage,
+            to_stage=to_stage,
+            note=note,
+        )
+        self.db.commit()
+        return self._card(opportunity.id)
+
+    def record(
+        self,
+        opportunity_id: uuid.UUID,
+        kind: str,
+        *,
+        actor_id: uuid.UUID | None = None,
+        from_stage: uuid.UUID | None = None,
+        to_stage: uuid.UUID | None = None,
+        note: str | None = None,
+        request_id: uuid.UUID | None = None,
+    ) -> None:
+        """Acrescenta ao histórico, sem commit. Sem autor, foi uma integração."""
         self.db.flush()
         self.db.add(
             OpportunityEvent(
                 organization_id=self.organization_id,
-                opportunity_id=opportunity.id,
-                actor_id=actor.id,
+                opportunity_id=opportunity_id,
+                actor_id=actor_id,
                 kind=kind,
                 from_stage_id=from_stage,
                 to_stage_id=to_stage,
                 note=note,
+                request_id=request_id,
             )
         )
-        self.db.commit()
-        return self._card(opportunity.id)

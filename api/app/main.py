@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.controller import (
     auth_controller,
     contact_controller,
+    intake_controller,
     opportunity_controller,
     organization_controller,
     pipeline_controller,
@@ -18,20 +19,11 @@ from app.controller import (
     user_controller,
 )
 from app.controller.deps import Db
+from app.controller.errors import message_of
 from app.controller.middleware import SecurityMiddleware
 from app.model.errors import AppError
 
 logger = logging.getLogger("app")
-
-MESSAGES = {
-    "missing": "é obrigatório",
-    "extra_forbidden": "não é um campo aceito",
-    "string_too_long": "é longo demais",
-    "string_too_short": "é curto demais",
-    "too_long": "é longo demais",
-    "too_short": "é curto demais",
-    "json_invalid": "o corpo não é um JSON válido",
-}
 
 
 def error_response(status: int, errors: list[dict]) -> JSONResponse:
@@ -46,10 +38,9 @@ def handle_validation(_request: Request, error: RequestValidationError) -> JSONR
     # O padrão do FastAPI devolve o valor recebido, o que exporia senhas e dados do paciente.
     errors = []
     for item in error.errors():
-        message = MESSAGES.get(item["type"], "valor inválido")
-        if item["type"] == "value_error" and type(item.get("ctx", {}).get("error")) is ValueError:
-            message = str(item["ctx"]["error"])
-        errors.append({"field": ".".join(map(str, item["loc"][1:])) or None, "message": message})
+        errors.append(
+            {"field": ".".join(map(str, item["loc"][1:])) or None, "message": message_of(item)}
+        )
     return error_response(400, errors)
 
 
@@ -81,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(pipeline_controller.router)
     app.include_router(opportunity_controller.router)
     app.include_router(task_controller.router)
+    app.include_router(intake_controller.router)
 
     @app.get("/health", tags=["Operação"])
     def health(db: Db) -> JSONResponse:

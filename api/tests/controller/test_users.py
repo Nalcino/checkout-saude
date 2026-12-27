@@ -93,4 +93,20 @@ def test_every_route_requires_login_except_the_known_public_ones(app, client):
         for method in methods:
             assert client.request(method.upper(), real).status_code == 401, (method, path)
             checked += 1
-    assert checked == 39
+    assert checked == 46
+
+
+def test_invite_is_pending_until_accepted(world, client):
+    created = world.manager.post(
+        "/users", json={"name": "Nova", "email": "nova@exemplo.com", "role": "operator"}
+    ).json()
+    assert created["user"]["pending"] and created["valid_hours"] == 72
+
+    def pending():
+        found = world.manager.get("/users").json()
+        return next(u["pending"] for u in found if u["email"] == "nova@exemplo.com")
+
+    assert pending()
+    accept = {"token": created["invite_token"], "password": "uma frase bem longa"}
+    client.post("/auth/accept-invite", json=accept).raise_for_status()
+    assert not pending()

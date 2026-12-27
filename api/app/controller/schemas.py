@@ -4,7 +4,7 @@ import re
 import unicodedata
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import (
     AfterValidator,
@@ -17,9 +17,10 @@ from pydantic import (
     model_validator,
 )
 
-from app.model import OpportunityStatus, Role
+from app.model import Consent, OpportunityStatus, Role
 from app.repository.opportunity_repository import Card
 from app.repository.task_repository import PendingTask
+from app.service.intake_service import Lead, Outcome
 
 
 def _clean(value: str) -> str:
@@ -130,6 +131,7 @@ class UserOut(Output):
     email: str
     role: Role
     active: bool
+    pending: bool = Field(description="Ainda não aceitou o primeiro convite")
     organizations: list[OrganizationRef] = Field(
         description="Vazia para gestor e superadministrador, que alcançam todas"
     )
@@ -137,6 +139,7 @@ class UserOut(Output):
 
 class InviteOut(BaseModel):
     invite_token: str
+    valid_hours: int
 
 
 class UserCreatedOut(InviteOut):
@@ -158,6 +161,10 @@ class ContactIn(Input):
         return self
 
 
+class ConsentIn(Input):
+    consent: Consent
+
+
 class ContactSearchIn(Input):
     """Vai no corpo, não na URL, para dados pessoais não pararem em logs de acesso."""
 
@@ -177,6 +184,9 @@ class ContactOut(Output):
     name: str
     phone: str | None
     email: str | None
+    consent: Consent
+    consent_at: datetime | None
+    consent_origin: str | None
     created_at: datetime
 
 
@@ -309,6 +319,7 @@ class OpportunityOut(Output):
     pipeline_id: uuid.UUID
     stage_id: uuid.UUID
     loss_reason_id: uuid.UUID | None
+    source: str | None
     created_at: datetime
     stage_changed_at: datetime
     closed_at: datetime | None
@@ -328,7 +339,7 @@ class OpportunityOut(Output):
 class EventOut(Output):
     at: datetime
     kind: str
-    actor_name: str
+    actor_name: str | None = Field(description="Vazio quando foi uma integração")
     from_stage: str | None
     to_stage: str | None
     note: str | None
@@ -350,3 +361,71 @@ class ColumnOut(BaseModel):
 class OperatorOut(Output):
     id: uuid.UUID
     name: str
+
+
+# Entrada de leads
+
+SourceName = Annotated[str, Field(max_length=80), AfterValidator(_clean)]
+
+
+class ImportRow(ContactIn):
+    title: Name | None = None
+    value_cents: Cents | None = None
+    consent: Consent = Consent.UNKNOWN
+
+
+class ImportIn(Input):
+    pipeline_id: uuid.UUID
+    source: SourceName = Field(description="De onde vieram os contatos")
+    rows: list[dict[str, Any]] = Field(
+        min_length=1, max_length=100, description="Conferidas uma a uma, no formato de ImportRow"
+    )
+
+
+class RowResultOut(Output):
+    outcome: Outcome
+    message: str | None
+
+
+class LeadSourceIn(Input):
+    name: SourceName
+    pipeline_id: uuid.UUID
+
+
+class LeadSourceOut(Output):
+    id: uuid.UUID
+    name: str
+    pipeline_id: uuid.UUID
+    active: bool
+    last_received_at: datetime | None
+
+
+class LeadTokenOut(BaseModel):
+    token: str = Field(description="Exibido uma única vez")
+
+
+class LeadSourceCreatedOut(LeadTokenOut):
+    source: LeadSourceOut
+
+
+class LeadIn(ContactIn):
+    # Formulários mandam campos extras, como utm_source. Recusá-los perderia o lead.
+    model_config = ConfigDict(extra="ignore")
+
+    title: Name | None = Field(default=None, description="Procedimento ou interesse")
+    message: Annotated[str, Field(max_length=2000), AfterValidator(_note)] | None = None
+    consent: bool | None = Field(default=None, description="A pessoa autorizou o contato?")
+    external_id: Annotated[str, Field(min_length=1, max_length=200)] | None = Field(
+        default=None, description="Id no sistema de origem. Reenviar o mesmo não duplica"
+    )
+
+    def lead(self) -> Lead:
+        answers = {None: Consent.UNKNOWN, True: Consent.GRANTED, False: Consent.REFUSED}
+        return Lead(
+            name=self.name,
+            phone=self.phone,
+            email=self.email,
+            title=self.title,
+            message=self.message,
+            consent=answers[self.consent],
+        )

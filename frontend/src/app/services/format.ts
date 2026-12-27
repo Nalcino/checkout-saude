@@ -1,4 +1,11 @@
-import { OpportunityEvent } from '../models/crm.model';
+import { OpportunityEvent, Role } from '../models/crm.model';
+
+export const ROLES: Record<Role, string> = {
+  superadmin: 'Superadministração',
+  manager: 'Gestão',
+  operator: 'Operação',
+  client: 'Clínica',
+};
 
 /** Centavos inteiros em reais, sem ",00" quando o valor é redondo. */
 export function money(cents: number): string {
@@ -48,6 +55,8 @@ export function describe(event: OpportunityEvent): string {
       return `Reaberta em ${event.to_stage}`;
     case 'owner_changed':
       return 'Responsável alterado';
+    case 'lead_returned':
+      return 'Novo contato recebido';
     case 'note':
       return 'Anotação';
     case 'task_created':

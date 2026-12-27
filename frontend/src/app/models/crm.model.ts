@@ -7,6 +7,28 @@ export interface User {
   role: Role;
 }
 
+/** Conta na lista da gestão. */
+export interface Account extends User {
+  active: boolean;
+  /** Ainda não criou a senha. */
+  pending: boolean;
+  /** Vazia para quem alcança todas as clínicas. */
+  organizations: Pick<Organization, 'id' | 'name'>[];
+}
+
+export interface NewAccount {
+  name: string;
+  email: string;
+  role: Role;
+  organization_ids: string[];
+}
+
+/** O código só existe nesta resposta: o servidor guarda apenas o hash. */
+export interface Invite {
+  invite_token: string;
+  valid_hours: number;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -32,11 +54,46 @@ export interface LossReason {
   active: boolean;
 }
 
+/** A pessoa autorizou a clínica a entrar em contato? */
+export type Consent = 'unknown' | 'granted' | 'refused';
+
+export interface ImportRow {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  title: string | null;
+  value_cents: number | null;
+  consent: Consent;
+}
+
+export interface ImportBatch {
+  pipeline_id: string;
+  source: string;
+  rows: ImportRow[];
+}
+
+export interface RowResult {
+  outcome: 'created' | 'linked' | 'skipped' | 'error';
+  message: string | null;
+}
+
+/** Sistema externo que envia leads para um funil. */
+export interface LeadSource {
+  id: string;
+  name: string;
+  pipeline_id: string;
+  active: boolean;
+  last_received_at: string | null;
+}
+
 export interface Contact {
   id: string;
   name: string;
   phone: string | null;
   email: string | null;
+  consent: Consent;
+  consent_at: string | null;
+  consent_origin: string | null;
 }
 
 export interface Task {
@@ -73,13 +130,16 @@ export interface Opportunity {
   pipeline_id: string;
   stage_id: string;
   loss_reason_id: string | null;
+  /** Planilha ou integração. Vazia quando foi cadastrada na tela. */
+  source: string | null;
   next_task: Task | null;
 }
 
 export interface OpportunityEvent {
   at: string;
   kind: string;
-  actor_name: string;
+  /** Vazio quando foi uma integração. */
+  actor_name: string | null;
   from_stage: string | null;
   to_stage: string | null;
   note: string | null;

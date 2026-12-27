@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { Consent } from '../../models/crm.model';
 import { BoardStore } from '../../services/board-store';
 import { CardTasks } from '../card-tasks/card-tasks';
 import { describe, money, phone } from '../../services/format';
@@ -42,6 +43,11 @@ export class OpportunityPanel {
     const moved = await this.store.move(this.card(), select.value);
     // Recusada pela API: a lista volta a mostrar a etapa real.
     if (!moved) select.value = this.card().stage_id;
+  }
+
+  protected async setConsent(select: HTMLSelectElement, current: Consent): Promise<void> {
+    const saved = await this.store.setConsent(this.card(), select.value as Consent);
+    if (!saved) select.value = current;
   }
 
   protected async saveNote(event: Event, field: HTMLTextAreaElement): Promise<void> {

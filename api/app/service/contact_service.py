@@ -1,14 +1,15 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import security
-from app.model import Contact, User
+from app.model import Consent, Contact, User
 from app.model.errors import ConflictError, NotFoundError
 from app.repository.audit_repository import AuditRepository
 from app.repository.contact_repository import ContactRepository
-from app.service.crm_rules import normalize
+from app.service.crm_rules import merged_consent, normalize
 
 SEARCH_LIMIT = 20
 
@@ -21,10 +22,38 @@ class ContactService:
         self.audit = AuditRepository(db)
 
     def create(self, actor: User, *, name: str, phone: str | None, email: str | None) -> Contact:
-        contact = Contact(id=uuid.uuid4(), organization_id=self.organization_id)
+        contact = self.add(name=name, phone=phone, email=email)
+        return self._save(actor, contact, "contact.created")
+
+    def add(self, *, name: str, phone: str | None, email: str | None) -> Contact:
+        """Só prepara o contato: quem chama grava."""
+        contact = Contact(
+            id=uuid.uuid4(), organization_id=self.organization_id, consent=Consent.UNKNOWN
+        )
         self._fill(contact, name, phone, email)
         self.db.add(contact)
-        return self._save(actor, contact, "contact.created")
+        return contact
+
+    def find(self, *, phone: str | None, email: str | None) -> Contact | None:
+        """Pelo telefone. O e-mail só decide sem telefone: famílias costumam dividir o mesmo."""
+        if phone:
+            found = self.contacts.by_index(phone=self._index("phone", phone))
+        else:
+            found = self.contacts.by_index(email=self._index("email", (email or "").lower()))
+        return found[0] if found else None
+
+    def merge_consent(self, contact: Contact, consent: Consent, origin: str) -> None:
+        """Aplica o que veio de fora, sem nunca desfazer uma recusa."""
+        result = merged_consent(contact.consent, consent)
+        if result != contact.consent:
+            self._set_consent(contact, result, origin)
+
+    def set_consent(self, actor: User, contact_id: uuid.UUID, consent: Consent) -> Contact:
+        contact = self.contacts.get(contact_id, lock=True)
+        if not contact:
+            raise NotFoundError("Contato não encontrado")
+        self._set_consent(contact, consent, "Registrado na tela")
+        return self._save(actor, contact, f"contact.consent_{consent}")
 
     def edit(
         self,
@@ -88,6 +117,13 @@ class ContactService:
         contact.name, contact.phone, contact.email = name, phone, email
         contact.phone_index = self._index("phone", phone) if phone else None
         contact.email_index = self._index("email", email) if email else None
+
+    @staticmethod
+    def _set_consent(contact: Contact, consent: str, origin: str) -> None:
+        known = consent != Consent.UNKNOWN
+        contact.consent = consent
+        contact.consent_at = datetime.now(UTC) if known else None
+        contact.consent_origin = origin if known else None
 
     def _save(self, actor: User, contact: Contact, action: str) -> Contact:
         try:

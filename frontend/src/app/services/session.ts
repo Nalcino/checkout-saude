@@ -1,5 +1,5 @@
 import { HttpInterceptorFn } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { User } from '../models/crm.model';
@@ -14,6 +14,8 @@ import { CrmApi } from './crm-api';
 export class Session {
   private readonly api = inject(CrmApi);
   readonly user = signal<User | null>(null);
+  /** Gestão: alcança todas as clínicas e cuida de clínicas e contas. */
+  readonly staff = computed(() => ['superadmin', 'manager'].includes(this.user()?.role ?? ''));
   /** Motivo de ter voltado para a tela de acesso. */
   readonly notice = signal('');
 
@@ -43,6 +45,14 @@ export class Session {
 export const signedIn: CanActivateFn = async () => {
   const router = inject(Router);
   return (await inject(Session).restore()) || router.createUrlTree(['/entrar']);
+};
+
+/** Só esconde a página: a API recusa os outros perfis de qualquer forma. */
+export const staffOnly: CanActivateFn = async () => {
+  const router = inject(Router);
+  const session = inject(Session);
+  if (!(await session.restore())) return router.createUrlTree(['/entrar']);
+  return session.staff() || router.createUrlTree(['/']);
 };
 
 export const apiInterceptor: HttpInterceptorFn = (request, next) => {

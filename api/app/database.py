@@ -9,7 +9,9 @@ from app.config import get_settings
 
 _SET_ACTOR = text(
     "SELECT set_config('app.user_id', :user_id, true),"
-    " set_config('app.all_organizations', :all_organizations, true)"
+    " set_config('app.all_organizations', :all_organizations, true),"
+    " set_config('app.lead_token_hash', :lead_token_hash, true),"
+    " set_config('app.organization_id', :organization_id, true)"
 )
 
 
@@ -34,10 +36,23 @@ def set_actor(db: Session, user_id: uuid.UUID, *, all_organizations: bool) -> No
 
     Sem esta chamada, as políticas do banco não mostram nenhuma clínica.
     """
-    db.info["actor"] = {
-        "user_id": str(user_id),
-        "all_organizations": "on" if all_organizations else "off",
+    _identify(db, user_id=str(user_id), all_organizations="on" if all_organizations else "off")
+
+
+def set_integration(db: Session, token_hash: str, organization_id: uuid.UUID | None = None) -> None:
+    """Como set_actor, para um sistema externo: só alcança a clínica dona do código."""
+    _identify(db, lead_token_hash=token_hash, organization_id=str(organization_id or ""))
+
+
+def _identify(db: Session, **values: str) -> None:
+    # As quatro são sempre definidas: nada de uma identidade anterior sobra.
+    empty = {
+        "user_id": "",
+        "all_organizations": "off",
+        "lead_token_hash": "",
+        "organization_id": "",
     }
+    db.info["actor"] = empty | values
     if db.in_transaction():
         db.execute(_SET_ACTOR, db.info["actor"])
 

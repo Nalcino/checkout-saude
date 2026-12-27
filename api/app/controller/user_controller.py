@@ -30,7 +30,9 @@ def create_user(body: UserIn, actor: Staff, db: Db, settings: Config) -> UserCre
         role=body.role,
         organization_ids=body.organization_ids,
     )
-    return UserCreatedOut(user=UserOut.model_validate(user), invite_token=token)
+    return UserCreatedOut(
+        user=UserOut.model_validate(user), invite_token=token, valid_hours=settings.invite_hours
+    )
 
 
 @router.put("/{user_id}/organizations")
@@ -43,7 +45,8 @@ def set_user_organizations(
 
 @router.post("/{user_id}/invite", status_code=201)
 def invite_user(user_id: uuid.UUID, actor: Staff, db: Db, settings: Config) -> InviteOut:
-    return InviteOut(invite_token=UserService(db, settings).invite(actor, user_id))
+    token = UserService(db, settings).invite(actor, user_id)
+    return InviteOut(invite_token=token, valid_hours=settings.invite_hours)
 
 
 @router.put("/{user_id}/active")

@@ -1,0 +1,28 @@
+<nav aria-label="Principal">
+  <img src="anx-logo.png" alt="ANX" />
+  <ng-content />
+  <div class="links">
+    <!-- A clínica e o funil abertos seguem na URL, para voltar ao mesmo lugar. -->
+    @for (link of links(); track link.id) {
+      <a
+        [routerLink]="link.path"
+        [queryParams]="{ ver: link.ver }"
+        queryParamsHandling="merge"
+        [attr.aria-current]="link.id === current() ? 'page' : null"
+      >
+        {{ link.name }}
+        @if (link.id === 'tasks' && dueCount()) {
+          <b [attr.aria-label]="dueCount() + ' para hoje ou atrasadas'">{{ dueCount() }}</b>
+        }
+      </a>
+    }
+  </div>
+  <div class="me">
+    <b>{{ session.user()?.name }}</b>
+    <span>{{ roles[session.user()?.role ?? 'client'] }}</span>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button type="button" (click)="logout()">Sair</button>
+  </div>
+</nav>
