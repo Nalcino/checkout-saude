@@ -1,0 +1,41 @@
+<section
+  [attr.aria-label]="column().stage.name"
+  [class.won]="column().stage.won"
+  (dragover)="$event.preventDefault()"
+  (drop)="drop($event)"
+>
+  <header>
+    <h2>
+      <span>{{ column().stage.name }}</span> <span>{{ column().count }}</span>
+    </h2>
+    <p>{{ money(column().value_cents) }}</p>
+  </header>
+  @for (card of column().cards; track card.id) {
+    <article
+      [class.selected]="card.id === selectedId()"
+      [draggable]="draggable()(card)"
+      (dragstart)="start($event, card)"
+      (click)="opened.emit(card)"
+    >
+      <button type="button">{{ card.contact_name }}</button>
+      <p class="title">{{ card.title }}</p>
+      @if (card.next_task; as task) {
+        <p class="next" [class.late]="isLate(task.due_at, now())">
+          {{ task.title }}
+          <span
+            >{{ isLate(task.due_at, now()) ? 'Atrasada: ' : '' }}{{ due(task.due_at, now()) }}</span
+          >
+        </p>
+      } @else if (card.status === 'open') {
+        <p class="none">Sem próxima ação</p>
+      }
+      <p class="foot">
+        <span>{{ card.value_cents === null ? 'A definir' : money(card.value_cents) }}</span>
+        <span>{{ card.owner_name ?? 'Sem responsável' }}</span>
+      </p>
+    </article>
+  }
+  @if (column().hidden > 0) {
+    <p class="more">Mais {{ column().hidden }} não carregadas nesta etapa.</p>
+  }
+</section>

@@ -1,0 +1,105 @@
+:host {
+  display: block;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 16px 10px;
+  border-right: 1px solid var(--line);
+}
+
+.won {
+  background: var(--won);
+}
+
+header {
+  padding: 0 4px 4px;
+}
+
+h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+header p,
+.foot,
+.more {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(6 42 79 / 16%);
+  overflow-wrap: anywhere;
+}
+
+article {
+  cursor: pointer;
+}
+
+article[draggable='true'] {
+  cursor: grab;
+}
+
+.selected {
+  outline: 2px solid #1aa7bd;
+}
+
+article button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* O botão atende o teclado. O mouse o atravessa: um botão bloquearia o arrastar do card. */
+article button {
+  pointer-events: none;
+}
+
+.title {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.next {
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.next span {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.late {
+  color: var(--danger);
+}
+
+.none {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}

@@ -8,12 +8,14 @@ from app.controller.schemas import (
     EventOut,
     LoseIn,
     MoveIn,
+    NoteIn,
     OperatorOut,
     OpportunityDetailOut,
     OpportunityEditIn,
     OpportunityIn,
     OpportunityOut,
     OwnerIn,
+    TaskOut,
 )
 from app.model import OpportunityStatus
 from app.service.opportunity_service import OpportunityService
@@ -61,9 +63,11 @@ def create_opportunity(
 def get_opportunity(
     organization: Tenant, opportunity_id: uuid.UUID, _user: CurrentUser, db: Db
 ) -> OpportunityDetailOut:
-    card, history = OpportunityService(db, organization).view(opportunity_id)
+    card, history, tasks = OpportunityService(db, organization).view(opportunity_id)
     return OpportunityDetailOut(
-        opportunity=OpportunityOut.of(card), history=[EventOut.model_validate(e) for e in history]
+        opportunity=OpportunityOut.of(card),
+        history=[EventOut.model_validate(e) for e in history],
+        tasks=[TaskOut.model_validate(t) for t in tasks],
     )
 
 
@@ -100,6 +104,14 @@ def reopen_opportunity(
     organization: ActiveTenant, opportunity_id: uuid.UUID, user: Commercial, db: Db
 ) -> OpportunityOut:
     return OpportunityOut.of(OpportunityService(db, organization).reopen(user, opportunity_id))
+
+
+@router.post("/opportunities/{opportunity_id}/notes", status_code=201)
+def add_opportunity_note(
+    organization: ActiveTenant, opportunity_id: uuid.UUID, body: NoteIn, user: Commercial, db: Db
+) -> OpportunityOut:
+    service = OpportunityService(db, organization)
+    return OpportunityOut.of(service.add_note(user, opportunity_id, body.text))
 
 
 @router.put("/opportunities/{opportunity_id}/owner")

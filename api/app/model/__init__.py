@@ -4,6 +4,7 @@ from app.model.contact import Contact
 from app.model.opportunity import Opportunity, OpportunityEvent, OpportunityStatus
 from app.model.organization import Membership, Organization
 from app.model.pipeline import LossReason, Pipeline, Stage
+from app.model.task import Task
 from app.model.user import AuthSession, Invite, LoginFailure, Role, User
 
 __all__ = [
@@ -22,5 +23,6 @@ __all__ = [
     "Pipeline",
     "Role",
     "Stage",
+    "Task",
     "User",
 ]

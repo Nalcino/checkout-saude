@@ -1,0 +1,25 @@
+<main class="access">
+  <div>
+    <img class="brand" src="anx-logo.png" alt="ANX" />
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <h1>Criar senha</h1>
+      <label class="field">
+        Código do convite
+        <input formControlName="token" autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="field">
+        Nova senha (pelo menos 12 caracteres)
+        <input type="password" formControlName="password" autocomplete="new-password" />
+      </label>
+      <label class="field">
+        Repita a senha
+        <input type="password" formControlName="repeated" autocomplete="new-password" />
+      </label>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <button class="primary" type="submit" [disabled]="sending()">Criar senha</button>
+      <a routerLink="/entrar">Já tenho senha</a>
+    </form>
+  </div>
+</main>

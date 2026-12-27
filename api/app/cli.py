@@ -23,7 +23,7 @@ def main() -> None:
             )
         except AppError as error:
             parser.exit(1, f"{error.message}\n")
-    print(f"Convite (uso único, defina a senha em POST /auth/accept-invite): {token}")
+    print(f"Convite de uso único, para criar a senha em /convite: {token}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,275 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Opportunity, PendingTask, Role, Task } from '../../models/crm.model';
+import { card, failure, pending, serveBoard, serveRefresh, settle, setUp } from '../../testing';
+import { BoardPage } from './board-page';
+
+const OPPORTUNITIES = '/api/organizations/a/opportunities';
+const CONTACTS = '/api/organizations/a/contacts';
+
+describe('BoardPage', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<BoardPage>;
+  let page: HTMLElement;
+
+  async function render() {
+    await settle();
+    await fixture.whenStable();
+  }
+
+  async function start(cards = [card()], role: Role = 'operator', tasks = [] as PendingTask[]) {
+    http = setUp(role);
+    fixture = TestBed.createComponent(BoardPage);
+    fixture.componentRef.setInput('clinica', 'a');
+    fixture.autoDetectChanges();
+    page = fixture.nativeElement;
+    await serveBoard(http, cards, true, tasks);
+    await render();
+  }
+
+  const button = (text: string) =>
+    [...page.querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith(text));
+
+  async function click(text: string) {
+    button(text)!.click();
+    await render();
+  }
+
+  async function serveDetail(opportunity: Opportunity = card(), tasks: Task[] = []) {
+    http.expectOne(`${OPPORTUNITIES}/o1`).flush({
+      opportunity,
+      tasks,
+      history: [
+        {
+          at: '2026-12-27T12:00:00Z',
+          kind: 'created',
+          actor_name: 'Bruna',
+          from_stage: null,
+          to_stage: 'Novo lead',
+          note: null,
+        },
+      ],
+    });
+    http
+      .expectOne(`${CONTACTS}/c1`)
+      .flush({ id: 'c1', name: 'José Lima', phone: '11955550142', email: null });
+    await render();
+  }
+
+  async function fill(values: Record<string, string>) {
+    for (const [name, value] of Object.entries(values)) {
+      const input = page.querySelector<HTMLInputElement>(`[formControlName=${name}]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    await click('Criar');
+  }
+
+  afterEach(() => http.verify());
+
+  it('abre o card com contato e histórico', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    const panel = page.querySelector('aside')!.textContent!;
+    expect(panel).toContain('(11) 95555-0142');
+    expect(panel).toContain('Oportunidade criada');
+    expect(button('Mover para Em atendimento')).toBeTruthy();
+  });
+
+  it('solta o card em outra etapa', async () => {
+    await start();
+    page.querySelector('article')!.dispatchEvent(new Event('dragstart'));
+    page.querySelectorAll('section')[1].dispatchEvent(new Event('drop', { cancelable: true }));
+    const request = http.expectOne(`${OPPORTUNITIES}/o1/move`);
+    expect(request.request.body).toEqual({ from_stage_id: 's1', to_stage_id: 's2' });
+    const moved = card({ stage_id: 's2' });
+    request.flush(moved);
+    await serveRefresh(http, [moved]);
+    await render();
+    expect(page.querySelectorAll('section')[1].querySelectorAll('article').length).toBe(1);
+  });
+
+  it('só confirma a perda com um motivo', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    await click('Marcar como perdida');
+    expect(button('Confirmar perda')!.disabled).toBe(true);
+    const reason = page.querySelector<HTMLSelectElement>('.loss select')!;
+    reason.value = 'r1';
+    reason.dispatchEvent(new Event('change'));
+    await render();
+    await click('Confirmar perda');
+    http.expectOne(`${OPPORTUNITIES}/o1/lose`).error(new ProgressEvent('error'));
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    // Depois de uma falha, o motivo escolhido continua lá.
+    await click('Confirmar perda');
+    const request = http.expectOne(`${OPPORTUNITIES}/o1/lose`);
+    expect(request.request.body).toEqual({ loss_reason_id: 'r1' });
+    const lost = card({ status: 'lost', loss_reason_id: 'r1' });
+    request.flush(lost);
+    await serveRefresh(http, [lost]);
+    await serveDetail(lost);
+    expect(page.querySelectorAll('article').length).toBe(0);
+    expect(button('Reabrir oportunidade')).toBeTruthy();
+  });
+
+  it('mostra o card do colega sem permitir alterar', async () => {
+    const other = card({ owner_id: 'outro', owner_name: 'Diego' });
+    await start([other]);
+    expect(page.querySelector('article')!.getAttribute('draggable')).toBe('false');
+    await click('José Lima');
+    await serveDetail(other);
+    expect(button('Mover para')).toBeUndefined();
+    expect(button('Marcar como perdida')).toBeUndefined();
+  });
+
+  it('o cliente da clínica só consulta', async () => {
+    await start([card()], 'client');
+    expect(button('Nova oportunidade')).toBeUndefined();
+    expect(page.querySelector('article')!.getAttribute('draggable')).toBe('false');
+  });
+
+  it('trata o nome digitado por alguém como texto', async () => {
+    await start([card({ contact_name: '<img src=x onerror=alert(1)>' })]);
+    expect(page.querySelector('article img')).toBeNull();
+    expect(page.querySelector('article')!.textContent).toContain('<img');
+  });
+
+  it('mostra no card a próxima ação, atrasada ou ausente', async () => {
+    await start([card({ next_task: pending() }), card({ id: 'o2', contact_name: 'Ana' })]);
+    const [late, none] = page.querySelectorAll('article');
+    expect(late.querySelector('.late')!.textContent).toContain('Ligar');
+    expect(late.textContent).toContain('Atrasada');
+    expect(none.textContent).toContain('Sem próxima ação');
+  });
+
+  it('cria uma tarefa, e reenviar depois de uma falha não duplica', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    await click('Nova tarefa');
+    const [title, when] = page.querySelectorAll<HTMLInputElement>('app-card-tasks input');
+    await click('Salvar tarefa');
+    expect(page.querySelector('app-card-tasks [role=alert]')!.textContent).toContain('Escreva');
+    title.value = 'Enviar proposta';
+    when.value = '2027-01-04T15:30';
+    await click('Salvar tarefa');
+    const first = http.expectOne(`${OPPORTUNITIES}/o1/tasks`);
+    expect(first.request.body.due_at).toBe(new Date(2027, 0, 4, 15, 30).toISOString());
+    first.error(new ProgressEvent('error'));
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(title.value).toBe('Enviar proposta');
+    await click('Salvar tarefa');
+    const second = http.expectOne(`${OPPORTUNITIES}/o1/tasks`);
+    expect(second.request.body.request_id).toBe(first.request.body.request_id);
+    second.flush(pending());
+    await serveRefresh(http, [card()], [pending()]);
+    await serveDetail(card(), [pending()]);
+    expect(page.querySelector('app-card-tasks form')).toBeNull();
+    expect(page.querySelector('app-card-tasks')!.textContent).toContain('Ligar');
+  });
+
+  it('uma falha ao salvar a anotação não apaga o texto', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    const note = page.querySelector('textarea')!;
+    note.value = 'Pediu retorno';
+    await click('Salvar anotação');
+    http.expectOne(`${OPPORTUNITIES}/o1/notes`).error(new ProgressEvent('error'));
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(note.value).toBe('Pediu retorno');
+    await click('Salvar anotação');
+    http.expectOne(`${OPPORTUNITIES}/o1/notes`).flush(card());
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(note.value).toBe('');
+  });
+
+  it('conclui pela lista de tarefas', async () => {
+    await start([card()], 'operator', [pending()]);
+    const link = [...page.querySelectorAll('nav a')].find((a) =>
+      a.textContent!.includes('tarefas'),
+    );
+    expect(link!.querySelector('b')!.textContent).toBe('1');
+    (link as HTMLElement).click();
+    await render();
+    expect(page.querySelector('app-task-list')!.textContent).toContain('Atrasadas');
+    await click('Concluir');
+    const request = http.expectOne('/api/organizations/a/tasks/t1/done');
+    expect(request.request.body).toEqual({ done: true });
+    request.flush(pending());
+    await serveRefresh(http, [card()]);
+    await render();
+    expect(page.querySelector('app-task-list')!.textContent).toContain('Nenhuma tarefa');
+  });
+
+  it('o cliente vê as tarefas, mas não as conclui', async () => {
+    await start([card()], 'client', [pending()]);
+    await click('José Lima');
+    await serveDetail(card(), [pending()]);
+    expect(page.querySelector('app-card-tasks')!.textContent).toContain('Ligar');
+    for (const text of ['Concluir', 'Nova tarefa', 'Salvar anotação']) {
+      expect(button(text)).toBeUndefined();
+    }
+  });
+
+  it('confere o formulário antes de enviar', async () => {
+    await start([]);
+    await click('Nova oportunidade');
+    const alert = () => page.querySelector('aside [role=alert]')!.textContent;
+    await fill({ name: '' });
+    expect(alert()).toContain('nome');
+    await fill({ name: 'Ana', phone: '123' });
+    expect(alert()).toContain('DDD');
+    await fill({ phone: '11 95555-0142', title: 'Implante', value: '1500.50' });
+    expect(alert()).toContain('1.500,00');
+  });
+
+  it('pede confirmação quando o telefone já é de outra pessoa', async () => {
+    await start([]);
+    await click('Nova oportunidade');
+    await fill({ name: 'Ana', phone: '11 95555-0142', title: 'Implante' });
+    http
+      .expectOne(`${CONTACTS}/search`)
+      .flush([{ id: 'c1', name: 'José Lima', phone: '11955550142', email: null }]);
+    await render();
+    http.expectNone(OPPORTUNITIES);
+    await click('Criar para José Lima');
+    const request = http.expectOne(OPPORTUNITIES);
+    expect(request.request.body.contact_id).toBe('c1');
+    request.flush(card());
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(page.querySelectorAll('article').length).toBe(1);
+  });
+
+  it('reenviar depois de uma falha não duplica', async () => {
+    await start([]);
+    await click('Nova oportunidade');
+    await fill({ name: 'José Lima', phone: '11 95555-0142', title: 'Implante' });
+    http.expectOne(`${CONTACTS}/search`).flush([]);
+    await render();
+    const person = { id: 'c1', name: 'José Lima', phone: '11955550142', email: null };
+    http.expectOne(CONTACTS).flush(person);
+    await render();
+    const first = http.expectOne(OPPORTUNITIES);
+    first.error(new ProgressEvent('error'));
+    await render();
+    await click('Criar');
+    http.expectOne(`${CONTACTS}/search`).flush([person]);
+    await render();
+    const second = http.expectOne(OPPORTUNITIES);
+    expect(second.request.body.request_id).toBe(first.request.body.request_id);
+    second.flush(failure('já foi enviada', 'request_id'), { status: 409, statusText: 'Conflict' });
+    await serveRefresh(http, [card()]);
+    await render();
+    expect(page.querySelector('aside')).toBeNull();
+    expect(page.querySelectorAll('article').length).toBe(1);
+  });
+});

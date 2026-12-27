@@ -45,18 +45,36 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - O operador vê o funil inteiro da clínica, mas só altera o que é dele ou está sem responsável. Alterar um sem responsável é assumi-lo.
 - `opportunity_events` só cresce, e é a base dos indicadores de conversão.
 
+## Tarefas e anotações
+
+- **A tarefa é da oportunidade.** O responsável é o do card: transferir o card transfere as tarefas, e as permissões são as mesmas.
+- **A próxima ação** é a tarefa pendente que vence primeiro.
+- Uma oportunidade perdida esconde as tarefas pendentes. Ao reabrir, elas voltam.
+- Tarefas não são apagadas: são concluídas, e a conclusão pode ser desfeita. Cada passo vai para o histórico.
+- Anotações não podem ser editadas nem apagadas. **O cliente da clínica também as lê.**
+- As datas são gravadas com fuso e exibidas no horário de quem usa.
+
+## Tela
+
+- **Mesma origem:** o nginx entrega o Angular e repassa `/api` para a API. Não há CORS.
+- **As permissões são da API.** A tela só esconde o que a API recusaria.
+- **Dados pessoais ficam só na memória da página.** Nada vai para `localStorage`, e a URL só leva os ids da clínica e do funil.
+- **Uma alteração recusada recarrega o quadro**, para mostrar a posição real do card.
+- **Reenviar o formulário não duplica:** todas as tentativas levam o mesmo `request_id`.
+
 ## Outras proteções
 
 | Risco | Proteção |
 |---|---|
 | Gestor assumir a conta de um superadministrador | Cada perfil só alcança os que pode gerenciar; o restante responde `404`. |
-| Vazamento do banco | Senhas em Argon2id e tokens só como hash. Nome, telefone, e-mail e título da oportunidade são cifrados pela aplicação. |
+| Vazamento do banco | Senhas em Argon2id e tokens só como hash. Nome, telefone, e-mail, título da oportunidade, tarefas e anotações são cifrados pela aplicação. |
 | Adivinhar senhas | Bloqueio por 15 minutos: 5 erros por e-mail e IP, 30 por IP, 50 por e-mail. Resposta igual para e-mail inexistente. |
 | Roubo de sessão | Cookie `HttpOnly`, `Secure` e `SameSite=Strict`. Expira com 1 h sem uso ou 12 h no total. |
 | Ação forjada por outro site (CSRF) | Cabeçalho obrigatório que outro site não consegue enviar, além do `SameSite`. |
+| Script malicioso na tela (XSS) | O Angular trata textos como texto, a CSP só aceita script do próprio site, e a sessão fica fora do alcance do JavaScript. |
 | Dados em logs e erros | Erros de validação não repetem o que foi enviado, e erros do banco omitem os parâmetros. |
 | Alteração do histórico | O usuário da API no banco não altera a auditoria, não apaga contas nem clínicas e não muda tabelas. |
-| Dependência vulnerável ou segredo no Git | `pip-audit` e `gitleaks` no CI, Dependabot e versões travadas. |
+| Dependência vulnerável ou segredo no Git | `pip-audit`, `npm audit` e `gitleaks` no CI, Dependabot e versões travadas. |
 
 ## Obrigatório antes de usar dados reais
 
@@ -70,7 +88,7 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 
 - [x] 1. Clínicas, usuários e perfis, com isolamento
 - [x] 2. Contatos, funis e oportunidades (API)
-- [ ] 3. Tarefas e histórico
+- [x] 3. Tarefas e histórico
 - [ ] 4. Importação por CSV e webhook de leads
 - [ ] 5. Dashboard básico
-- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2
+- [ ] 6. Telas em Angular, em paralelo a partir da etapa 2 (prontas: acesso, quadro e tarefas)

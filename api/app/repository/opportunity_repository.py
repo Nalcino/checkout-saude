@@ -13,6 +13,7 @@ from app.model import (
     OpportunityStatus,
     Role,
     Stage,
+    Task,
     User,
 )
 
@@ -26,6 +27,7 @@ class Card:
     opportunity: Opportunity
     contact_name: str
     owner_name: str | None
+    next_task: Task | None
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class EventRow:
     actor_name: str
     from_stage: str | None
     to_stage: str | None
+    note: str | None
 
 
 class OpportunityRepository:
@@ -49,10 +52,19 @@ class OpportunityRepository:
         self.organization_id = organization_id
 
     def _cards(self) -> Select:
+        next_task = (
+            select(Task.id)
+            .where(Task.opportunity_id == Opportunity.id, Task.done_at.is_(None))
+            .order_by(Task.due_at, Task.id)
+            .limit(1)
+            .correlate(Opportunity)
+            .scalar_subquery()
+        )
         return (
-            select(Opportunity, Contact.name, User.name)
+            select(Opportunity, Contact.name, User.name, Task)
             .join(Contact, Contact.id == Opportunity.contact_id)
             .outerjoin(User, User.id == Opportunity.owner_id)
+            .outerjoin(Task, Task.id == next_task)
             .where(Opportunity.organization_id == self.organization_id)
         )
 
@@ -129,7 +141,14 @@ class OpportunityRepository:
     def events(self, opportunity_id: uuid.UUID) -> "list[EventRow]":
         origin, target = aliased(Stage), aliased(Stage)
         query = (
-            select(OpportunityEvent.at, OpportunityEvent.kind, User.name, origin.name, target.name)
+            select(
+                OpportunityEvent.at,
+                OpportunityEvent.kind,
+                User.name,
+                origin.name,
+                target.name,
+                OpportunityEvent.note,
+            )
             .join(User, User.id == OpportunityEvent.actor_id)
             .outerjoin(origin, origin.id == OpportunityEvent.from_stage_id)
             .outerjoin(target, target.id == OpportunityEvent.to_stage_id)

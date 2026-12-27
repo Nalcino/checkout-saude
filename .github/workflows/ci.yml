@@ -20,9 +20,25 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: cd api && uv sync --locked
-      - run: make lint
-      - run: make test
-      - run: make audit
+      - run: make lint-api
+      - run: make test-api
+      - run: make audit-api
+
+  web:
+    name: Tela (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: cd frontend && npm ci --ignore-scripts
+      - run: make lint-web
+      - run: make test-web
+      - run: make audit-web
 
   compose:
     name: Ambiente completo
@@ -34,6 +50,7 @@ jobs:
           persist-credentials: false
       - run: make up
       - run: curl -fsS http://localhost:8000/health
+      - run: curl -fsS http://localhost:4200/api/health
       - name: Logs em caso de falha
         if: failure()
         run: docker compose logs

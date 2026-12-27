@@ -3,11 +3,12 @@
 import re
 import unicodedata
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -18,6 +19,7 @@ from pydantic import (
 
 from app.model import OpportunityStatus, Role
 from app.repository.opportunity_repository import Card
+from app.repository.task_repository import PendingTask
 
 
 def _clean(value: str) -> str:
@@ -26,6 +28,13 @@ def _clean(value: str) -> str:
         raise ValueError("não pode ficar vazio")
     if any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in value):
         raise ValueError("contém caracteres inválidos")
+    return value
+
+
+def _note(value: str) -> str:
+    """Como _clean, mas aceita quebras de linha."""
+    value = value.replace("\r\n", "\n").strip()
+    _clean(value.replace("\n", " "))
     return value
 
 
@@ -40,6 +49,11 @@ def _phone(value: str) -> str:
 
 Name = Annotated[str, Field(max_length=120), AfterValidator(_clean)]
 Phone = Annotated[str, Field(max_length=30), AfterValidator(_phone)]
+# Faixa plausível: um ano digitado errado não some da lista nem estoura a conversão de fuso.
+DueAt = Annotated[
+    AwareDatetime,
+    Field(ge=datetime(2020, 1, 1, tzinfo=UTC), le=datetime(2100, 1, 1, tzinfo=UTC)),
+]
 Cents = Annotated[int, Field(ge=0, le=10_000_000_000)]
 NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
 OrganizationIds = Annotated[set[uuid.UUID], Field(max_length=500)]
@@ -211,6 +225,47 @@ class LossReasonOut(Output):
     active: bool
 
 
+# Tarefas
+
+
+class TaskEditIn(Input):
+    title: Name
+    due_at: DueAt
+
+
+class TaskIn(TaskEditIn):
+    request_id: uuid.UUID = Field(description="Gerado pela tela; repetir o envio não duplica")
+
+
+class TaskDoneIn(Input):
+    done: bool
+
+
+class TaskOut(Output):
+    id: uuid.UUID
+    opportunity_id: uuid.UUID
+    title: str
+    due_at: datetime
+    done_at: datetime | None
+
+
+class PendingTaskOut(TaskOut):
+    contact_id: uuid.UUID
+    contact_name: str
+    owner_name: str | None
+    pipeline_id: uuid.UUID
+
+    @classmethod
+    def of(cls, item: PendingTask) -> "PendingTaskOut":
+        return cls(
+            **TaskOut.model_validate(item.task).model_dump(),
+            contact_id=item.contact_id,
+            contact_name=item.contact_name,
+            owner_name=item.owner_name,
+            pipeline_id=item.pipeline_id,
+        )
+
+
 # Oportunidades
 
 
@@ -228,6 +283,10 @@ class OpportunityIn(OpportunityEditIn):
 class MoveIn(Input):
     from_stage_id: uuid.UUID
     to_stage_id: uuid.UUID
+
+
+class NoteIn(Input):
+    text: Annotated[str, Field(max_length=2000), AfterValidator(_note)]
 
 
 class LoseIn(Input):
@@ -253,11 +312,17 @@ class OpportunityOut(Output):
     created_at: datetime
     stage_changed_at: datetime
     closed_at: datetime | None
+    next_task: TaskOut | None = Field(description="A pendente que vence primeiro")
 
     @classmethod
     def of(cls, card: Card) -> "OpportunityOut":
-        own = {f: getattr(card.opportunity, f) for f in cls.model_fields if not f.endswith("_name")}
-        return cls(**own, contact_name=card.contact_name, owner_name=card.owner_name)
+        extra = {
+            "contact_name": card.contact_name,
+            "owner_name": card.owner_name,
+            "next_task": TaskOut.model_validate(card.next_task) if card.next_task else None,
+        }
+        own = {f: getattr(card.opportunity, f) for f in cls.model_fields if f not in extra}
+        return cls(**own, **extra)
 
 
 class EventOut(Output):
@@ -266,11 +331,13 @@ class EventOut(Output):
     actor_name: str
     from_stage: str | None
     to_stage: str | None
+    note: str | None
 
 
 class OpportunityDetailOut(BaseModel):
     opportunity: OpportunityOut
     history: list[EventOut]
+    tasks: list[TaskOut] = Field(description="Só as pendentes")
 
 
 class ColumnOut(BaseModel):

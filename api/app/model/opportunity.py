@@ -95,3 +95,5 @@ class OpportunityEvent(Base):
     kind: Mapped[str] = mapped_column(String(20))
     from_stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stages.id"))
     to_stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stages.id"))
+    # Texto da anotação ou da tarefa. Cifrado: costuma falar do tratamento.
+    note: Mapped[str | None] = mapped_column(EncryptedText)

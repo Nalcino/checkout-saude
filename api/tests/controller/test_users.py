@@ -93,4 +93,4 @@ def test_every_route_requires_login_except_the_known_public_ones(app, client):
         for method in methods:
             assert client.request(method.upper(), real).status_code == 401, (method, path)
             checked += 1
-    assert checked == 34
+    assert checked == 39

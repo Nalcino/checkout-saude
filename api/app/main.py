@@ -14,6 +14,7 @@ from app.controller import (
     opportunity_controller,
     organization_controller,
     pipeline_controller,
+    task_controller,
     user_controller,
 )
 from app.controller.deps import Db
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(contact_controller.router)
     app.include_router(pipeline_controller.router)
     app.include_router(opportunity_controller.router)
+    app.include_router(task_controller.router)
 
     @app.get("/health", tags=["Operação"])
     def health(db: Db) -> JSONResponse:

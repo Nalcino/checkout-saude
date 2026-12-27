@@ -1,0 +1,36 @@
+<aside aria-label="Nova oportunidade">
+  <header>
+    <h2>Nova oportunidade</h2>
+    <button class="close" type="button" (click)="closed.emit()">Fechar</button>
+  </header>
+  <form [formGroup]="form" (ngSubmit)="submit()" autocomplete="off">
+    <label class="field">Nome do contato<input formControlName="name" maxlength="120" /></label>
+    <label class="field">
+      Telefone com DDD<input type="tel" formControlName="phone" maxlength="30" />
+    </label>
+    <label class="field">
+      Procedimento ou interesse<input formControlName="title" maxlength="120" />
+    </label>
+    <label class="field">
+      Valor em reais (opcional)
+      <input formControlName="value" inputmode="decimal" maxlength="16" />
+    </label>
+    @if (existing(); as contact) {
+      <p class="note" role="alert">
+        Este telefone já é de <b>{{ contact.name }}</b>. A oportunidade será criada para esse
+        contato.
+      </p>
+    }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button class="primary" type="submit" [disabled]="sending()">
+      {{ existing() ? 'Criar para ' + existing()!.name : 'Criar oportunidade' }}
+    </button>
+  </form>
+  @if (session.user()?.role === 'operator') {
+    <p>Você fica como responsável.</p>
+  } @else {
+    <p>Entra sem responsável, para um operador assumir.</p>
+  }
+</aside>

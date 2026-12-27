@@ -2,7 +2,7 @@
 
 CRM multiempresa: uma equipe comercial atende várias clínicas em uma única plataforma, e cada clínica só enxerga os próprios dados.
 
-**API** em Python (FastAPI) · **banco** PostgreSQL · **tela** em Angular (próxima etapa)
+**API** em Python (FastAPI) · **banco** PostgreSQL · **tela** em Angular
 
 `index.html` é o [protótipo da primeira ideia](https://nalcino.github.io/checkout-saude/), um checkout, com dados fictícios. Ele fica na raiz porque o GitHub Pages o publica a partir da `main`.
 
@@ -15,7 +15,9 @@ make up
 make admin name="Ana" email=ana@exemplo.com
 ```
 
-O segundo comando cria o superadministrador e mostra um convite de uso único. Use-o em `POST /auth/accept-invite` para definir a senha. A API fica em http://localhost:8000 e a documentação interativa em http://localhost:8000/docs.
+O segundo comando cria o superadministrador e mostra um convite de uso único. Use-o em http://localhost:4200/convite para criar a senha e entre em http://localhost:4200.
+
+A API fica em http://localhost:8000, com documentação interativa em http://localhost:8000/docs. Clínicas e usuários ainda são cadastrados por ela.
 
 Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: checkout`.
 
@@ -30,7 +32,9 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 
 ## Como testar
 
-`make test` roda os testes contra um PostgreSQL real (requer [uv](https://docs.astral.sh/uv/) e Docker). `make help` lista os demais comandos.
+`make test` roda os testes da API, contra um PostgreSQL real, e os da tela. Requer [uv](https://docs.astral.sh/uv/), Docker e Node 24, com `npm ci` já executado em `frontend/`.
+
+`make web` abre a tela com recarga automática durante o desenvolvimento. `make help` lista os demais comandos.
 
 ## Estrutura
 
@@ -43,6 +47,11 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 │   │   └── model/        # tabelas e erros
 │   ├── migrations/       # evolução do banco (Alembic)
 │   └── tests/            # testes, separados por camada
+├── frontend/src/app/
+│   ├── pages/            # telas: entrar, convite e quadro
+│   ├── components/       # partes do quadro
+│   ├── services/         # chamadas à API, sessão e estado do quadro
+│   └── models/           # formatos dos dados
 ├── infra/postgres/       # criação do usuário restrito da API
 └── docs/arquitetura.md   # decisões, segurança e o que falta para produção
 ```

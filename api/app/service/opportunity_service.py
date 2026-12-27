@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.model import Opportunity, OpportunityEvent, OpportunityStatus, Role, Stage, User
+from app.model import Opportunity, OpportunityEvent, OpportunityStatus, Role, Stage, Task, User
 from app.model.errors import ConflictError, ForbiddenError, InvalidError, NotFoundError
 from app.repository.contact_repository import ContactRepository
 from app.repository.opportunity_repository import (
@@ -15,6 +15,7 @@ from app.repository.opportunity_repository import (
     StageTotal,
 )
 from app.repository.pipeline_repository import PipelineRepository
+from app.repository.task_repository import TaskRepository
 from app.service.crm_rules import check_can_change, status_after_move
 
 CARDS_PER_STAGE = 50
@@ -34,6 +35,7 @@ class OpportunityService:
         self.opportunities = OpportunityRepository(db, organization_id)
         self.pipelines = PipelineRepository(db, organization_id)
         self.contacts = ContactRepository(db, organization_id)
+        self.tasks = TaskRepository(db, organization_id)
 
     def board(self, pipeline_id: uuid.UUID) -> list[BoardColumn]:
         if not self.pipelines.get(pipeline_id):
@@ -55,8 +57,10 @@ class OpportunityService:
         cursor = self._card(before).opportunity if before else None
         return self.opportunities.list(filters, before=cursor, limit=limit)
 
-    def view(self, opportunity_id: uuid.UUID) -> "tuple[Card, list[EventRow]]":
-        return self._card(opportunity_id), self.opportunities.events(opportunity_id)
+    def view(self, opportunity_id: uuid.UUID) -> "tuple[Card, list[EventRow], list[Task]]":
+        card = self._card(opportunity_id)
+        events = self.opportunities.events(opportunity_id)
+        return card, events, self.tasks.of_opportunity(opportunity_id)
 
     def operators(self) -> "list[User]":
         return self.opportunities.operators()
@@ -96,14 +100,14 @@ class OpportunityService:
         except IntegrityError as error:
             self.db.rollback()
             raise ConflictError("Esta oportunidade já foi enviada", "request_id") from error
-        return self._save(actor, opportunity, "created", to_stage=first.id)
+        return self.save(actor, opportunity, "created", to_stage=first.id)
 
     def edit(
         self, actor: User, opportunity_id: uuid.UUID, *, title: str, value_cents: int | None
     ) -> Card:
-        opportunity = self._change(actor, opportunity_id)
+        opportunity = self.locked(actor, opportunity_id)
         opportunity.title, opportunity.value_cents = title, value_cents
-        return self._save(actor, opportunity, "edited")
+        return self.save(actor, opportunity, "edited")
 
     def move(
         self,
@@ -113,10 +117,10 @@ class OpportunityService:
         from_stage_id: uuid.UUID,
         to_stage_id: uuid.UUID,
     ) -> Card:
-        opportunity = self._change(actor, opportunity_id)
+        opportunity = self.locked(actor, opportunity_id)
         # A tela diz de onde o card saiu: se outra pessoa já o moveu, nada é sobrescrito.
         if opportunity.stage_id != from_stage_id:
-            raise ConflictError("Outra pessoa já moveu esta oportunidade. Atualize a tela")
+            raise ConflictError("Outra pessoa já moveu esta oportunidade. Confira a etapa atual")
         if to_stage_id == from_stage_id:
             return self._card(opportunity_id)
         stages = {s.id: s for s in self._active_stages(opportunity.pipeline_id)}
@@ -128,11 +132,11 @@ class OpportunityService:
         opportunity.closed_at = now if target.won else None
         opportunity.stage_id, opportunity.stage_changed_at = target.id, now
         kind = "won" if target.won else "moved"
-        return self._save(actor, opportunity, kind, from_stage=from_stage_id, to_stage=target.id)
+        return self.save(actor, opportunity, kind, from_stage=from_stage_id, to_stage=target.id)
 
     def lose(self, actor: User, opportunity_id: uuid.UUID, loss_reason_id: uuid.UUID) -> Card:
         """Mantém a etapa em que se perdeu, para mostrar onde o funil vaza."""
-        opportunity = self._change(actor, opportunity_id)
+        opportunity = self.locked(actor, opportunity_id)
         if opportunity.status != OpportunityStatus.OPEN:
             raise ConflictError("Só uma oportunidade aberta pode ser perdida")
         reason = self.pipelines.loss_reason(loss_reason_id)
@@ -141,10 +145,10 @@ class OpportunityService:
         opportunity.status = OpportunityStatus.LOST
         opportunity.loss_reason_id = reason.id
         opportunity.closed_at = datetime.now(UTC)
-        return self._save(actor, opportunity, "lost", from_stage=opportunity.stage_id)
+        return self.save(actor, opportunity, "lost", from_stage=opportunity.stage_id)
 
     def reopen(self, actor: User, opportunity_id: uuid.UUID) -> Card:
-        opportunity = self._change(actor, opportunity_id)
+        opportunity = self.locked(actor, opportunity_id)
         if opportunity.status != OpportunityStatus.LOST:
             raise ConflictError("Só uma oportunidade perdida pode ser reaberta")
         stages = self._active_stages(opportunity.pipeline_id)
@@ -153,18 +157,21 @@ class OpportunityService:
         opportunity.status = OpportunityStatus.OPEN
         opportunity.loss_reason_id = opportunity.closed_at = None
         opportunity.stage_changed_at = datetime.now(UTC)
-        return self._save(actor, opportunity, "reopened", to_stage=opportunity.stage_id)
+        return self.save(actor, opportunity, "reopened", to_stage=opportunity.stage_id)
 
     def set_owner(self, actor: User, opportunity_id: uuid.UUID, owner_id: uuid.UUID | None) -> Card:
         """A gestão distribui. O operador só pega uma sem dono ou devolve a própria."""
-        opportunity = self._change(actor, opportunity_id, claim=False)
+        opportunity = self.locked(actor, opportunity_id, claim=False)
         if actor.role == Role.OPERATOR:
             if owner_id not in (None, actor.id):
                 raise ForbiddenError("Só a gestão atribui a outra pessoa")
         elif owner_id and owner_id not in {u.id for u in self.opportunities.operators()}:
             raise InvalidError("Escolha um operador ativo desta clínica", "owner_id")
         opportunity.owner_id = owner_id
-        return self._save(actor, opportunity, "owner_changed")
+        return self.save(actor, opportunity, "owner_changed")
+
+    def add_note(self, actor: User, opportunity_id: uuid.UUID, text: str) -> Card:
+        return self.save(actor, self.locked(actor, opportunity_id), "note", note=text)
 
     def _card(self, opportunity_id: uuid.UUID) -> Card:
         card = self.opportunities.card(opportunity_id)
@@ -172,7 +179,8 @@ class OpportunityService:
             raise NotFoundError("Oportunidade não encontrada")
         return card
 
-    def _change(self, actor: User, opportunity_id: uuid.UUID, *, claim: bool = True) -> Opportunity:
+    def locked(self, actor: User, opportunity_id: uuid.UUID, *, claim: bool = True) -> Opportunity:
+        """Confere a permissão e trava a oportunidade até o fim da transação."""
         opportunity = self.opportunities.get_locked(opportunity_id)
         if not opportunity:
             raise NotFoundError("Oportunidade não encontrada")
@@ -188,7 +196,7 @@ class OpportunityService:
             raise InvalidError("Funil não encontrado ou desativado", "pipeline_id")
         return self.pipelines.stages(pipeline_id)
 
-    def _save(
+    def save(
         self,
         actor: User,
         opportunity: Opportunity,
@@ -196,7 +204,9 @@ class OpportunityService:
         *,
         from_stage: uuid.UUID | None = None,
         to_stage: uuid.UUID | None = None,
+        note: str | None = None,
     ) -> Card:
+        """Grava a mudança e o registro dela no histórico, juntos."""
         self.db.flush()
         self.db.add(
             OpportunityEvent(
@@ -206,6 +216,7 @@ class OpportunityService:
                 kind=kind,
                 from_stage_id=from_stage,
                 to_stage_id=to_stage,
+                note=note,
             )
         )
         self.db.commit()
