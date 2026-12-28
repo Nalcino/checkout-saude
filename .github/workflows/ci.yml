@@ -58,6 +58,16 @@ jobs:
         if: failure()
         run: docker compose logs
 
+  production:
+    name: Configuração de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: infra/production/test.sh
+
   secrets:
     name: Segredos no repositório
     runs-on: ubuntu-latest
@@ -73,7 +83,7 @@ jobs:
   release-pr:
     name: PR para a main
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    needs: [api, web, compose, secrets]
+    needs: [api, web, compose, production, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency: release-pr
@@ -92,7 +102,7 @@ jobs:
   release:
     name: Marcar a versão
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [api, web, compose, secrets]
+    needs: [api, web, compose, production, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency: release

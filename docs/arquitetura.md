@@ -116,13 +116,16 @@ Authorization: Bearer CÓDIGO
 | Script malicioso na tela (XSS) | O Angular trata textos como texto, a CSP só aceita script do próprio site, e a sessão fica fora do alcance do JavaScript. |
 | Dados em logs e erros | Erros de validação não repetem o que foi enviado, e erros do banco omitem os parâmetros. |
 | Alteração do histórico | O usuário da API no banco não altera a auditoria, não apaga contas nem clínicas e não muda tabelas. |
+| Acesso direto ao servidor | Nenhuma porta do sistema é publicada. O tunnel só alcança a tela, e a tela, a API e o banco não têm saída para a internet. |
 | Dependência vulnerável ou segredo no Git | `pip-audit`, `npm audit` e `gitleaks` no CI, Dependabot e versões travadas. |
 
 ## Obrigatório antes de usar dados reais
 
 - [ ] Segundo fator (TOTP) para superadministrador, gestor e operador
-- [ ] HTTPS, `FORWARDED_ALLOW_IPS` com o IP do proxy e limite de requisições no nginx. Sem o IP do proxy, todos dividem o mesmo limite de login.
-- [ ] Backup automático com restauração testada e cópia da chave de cifragem fora do servidor
+- [x] IP real de quem acessa no limite de login e limite de requisições no nginx ([infra/production](../infra/production/README.md))
+- [ ] Servidor com HTTPS no ar, com acesso conferido de fora
+- [x] Backup diário com restauração testada
+- [ ] Cópia automática do backup e da chave de cifragem fora do servidor
 - [ ] Autorização de contato, prazo de retenção e exclusão a pedido (LGPD), validados por advogado
 - [ ] Alertas de erro e de falhas de login
 
