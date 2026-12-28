@@ -12,6 +12,7 @@ services:
     volumes:
       - db-data:/var/lib/postgresql
       - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./infra/postgres/test.sql:/docker-entrypoint-initdb.d/test.sql:ro
     healthcheck:
       # -h força TCP: durante o init o banco só atende pelo socket local.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "checkout_owner", "-d", "checkout"]
@@ -41,7 +42,7 @@ services:
       ENCRYPTION_KEYS: ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=
       SEARCH_KEY: chave-de-busca-so-para-desenvolvimento
       DATABASE_URL: postgresql+psycopg://checkout_app:local-app@db/checkout
-      # Aceita o IP informado pelo nginx. Em produção, use só o IP do proxy.
+      # Aceita o IP informado pelo nginx. Em produção, só o do frontend é aceito.
       FORWARDED_ALLOW_IPS: "*"
     read_only: true
     cap_drop: [ALL]
