@@ -31,6 +31,7 @@ Só `api/app/gateway/` conhece o formato da Evolution. Trocar o modo ou o fornec
 - Quem escreve pela primeira vez vira contato e abre um card, dividido entre os operadores escolhidos.
 - Quem já tem um card aberto, ou comprou nos últimos 90 dias, continua nele, com a tarefa "Responder no WhatsApp". Responder conclui a tarefa e assume o card sem dono.
 - O prazo para responder é de 20 minutos, contado da primeira mensagem sem resposta, a qualquer hora. No card, a caixa fica verde até 10 minutos, amarela até 20 e vermelha depois. Responder pela tela ou pelo celular para o relógio; um envio que falha, não. As respostas automáticas do WhatsApp Business também contam como resposta.
+- Quem entra por **Nova oportunidade** ou pelo site tem o mesmo prazo, na tarefa "Fazer o primeiro contato", contado da criação do card. Atribuir a um operador não renova o prazo. Os contatos importados por planilha não têm prazo. Quem fala com a pessoa por telefone conclui a tarefa no card.
 - O quadro se atualiza a cada 15 segundos, e a conversa aberta, a cada 10. Com a aba escondida ou 10 minutos sem uso, a atualização para e volta quando alguém usa a página.
 - O sinal no cabeçalho mostra se o número está no ar: verde, vermelho quando caiu, cinza se a clínica não tem número conectado. Confere a cada 30 segundos.
 - O que a clínica escreve pelo celular também aparece, se a pessoa já for um contato.

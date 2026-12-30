@@ -1,5 +1,6 @@
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import text
@@ -17,7 +18,10 @@ def body(title="Ligar sobre o implante", due_at=SOON, **changes):
 
 
 @pytest.fixture
-def opportunity(funnel, card):  # noqa: F811
+def opportunity(world, funnel, card):  # noqa: F811
+    """Já com o primeiro contato feito, para sobrarem só as tarefas de cada teste."""
+    url = f"{funnel.url}/tasks/{card['next_task']['id']}/done"
+    world.operator.put(url, json={"done": True}).raise_for_status()
     return f"{funnel.url}/opportunities/{card['id']}"
 
 
@@ -26,6 +30,35 @@ def task(world, opportunity):
     response = world.operator.post(f"{opportunity}/tasks", json=body())
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_a_new_opportunity_starts_the_clock_and_handing_it_over_does_not_reset_it(world, funnel):  # noqa: F811
+    contact = world.manager.post(
+        f"{funnel.url}/contacts", json={"name": "Rui", "phone": "11955554444"}
+    ).json()
+    created = world.manager.post(
+        f"{funnel.url}/opportunities",
+        json={
+            "request_id": str(uuid.uuid4()),
+            "contact_id": contact["id"],
+            "pipeline_id": funnel.id,
+            "title": "Clareamento",
+        },
+    ).json()
+    task = created["next_task"]
+    assert (task["title"], task["sla_minutes"]) == ("Fazer o primeiro contato", 20)
+    start = datetime.fromisoformat(created["created_at"])
+    assert datetime.fromisoformat(task["due_at"]) - start == timedelta(minutes=20)
+
+    opportunity = f"{funnel.url}/opportunities/{created['id']}"
+    me = world.operator.get("/auth/me").json()["id"]
+    world.manager.put(f"{opportunity}/owner", json={"owner_id": me}).raise_for_status()
+    [mine] = world.operator.get(f"{funnel.url}/tasks?owner_id={me}").json()
+    assert (mine["id"], mine["due_at"]) == (task["id"], task["due_at"])
+
+    done = world.operator.put(f"{funnel.url}/tasks/{task['id']}/done", json={"done": True})
+    assert done.status_code == 200
+    assert world.operator.get(opportunity).json()["opportunity"]["next_task"] is None
 
 
 def test_next_action_is_the_pending_task_due_first(world, funnel, opportunity):  # noqa: F811
@@ -101,8 +134,9 @@ def test_finishing_twice_is_recorded_once_and_can_be_undone(world, funnel, oppor
             [world.operator, world.manager, world.superadmin, world.manager],
         )
     assert list(results) == [200] * 4
-    kinds = [e["kind"] for e in world.operator.get(opportunity).json()["history"]]
-    assert kinds.count("task_done") == 1
+    history = world.operator.get(opportunity).json()["history"]
+    done = [e for e in history if (e["kind"], e["note"]) == ("task_done", task["title"])]
+    assert len(done) == 1
     assert world.operator.put(url, json={"title": "x", "due_at": LATER}).status_code == 409
     undone = world.operator.put(f"{url}/done", json={"done": False}).json()
     assert undone["done_at"] is None

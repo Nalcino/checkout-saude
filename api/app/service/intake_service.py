@@ -7,15 +7,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.model import Consent, Contact, LeadSource, Task, User
+from app.model import Consent, Contact, LeadSource, User
 from app.model.errors import TooManyAttemptsError, UnauthenticatedError
-from app.model.task import REPLY_SLA
 from app.repository.audit_repository import AuditRepository
 from app.repository.lead_source_repository import LeadSourceRepository
 from app.service.contact_service import ContactService
 from app.service.crm_rules import owner_note
 from app.service.lead_source_service import check_owners
-from app.service.opportunity_service import REPLY_TITLE, OpportunityService
+from app.service.opportunity_service import FIRST_CONTACT_TITLE, REPLY_TITLE, OpportunityService
 
 LEADS_PER_MINUTE = 120
 NO_TITLE = "Interesse não informado"
@@ -125,10 +124,10 @@ class IntakeService:
                 current.id, "lead_returned", note=lead.message or lead.title, request_id=request_id
             )
             now = datetime.now(UTC)
-            self._remind(current.id, f"Retornar: novo contato por {source.name}", now)
+            self.opportunities.remind(current.id, f"Retornar: novo contato por {source.name}", now)
         else:
             stage = self.opportunities.active_stages(source.pipeline_id)[0]
-            self._card(
+            card = self._card(
                 lead,
                 contact,
                 source.pipeline_id,
@@ -137,6 +136,7 @@ class IntakeService:
                 owner=self._next_owner(source.id),
                 request_id=request_id,
             )
+            self.opportunities.remind(card, FIRST_CONTACT_TITLE, datetime.now(UTC))
         self.audit.add("lead.received", actor_id=None, target_id=source.id)
         self.db.commit()
 
@@ -145,13 +145,13 @@ class IntakeService:
         since = datetime.now(UTC) - AFTER_SALE
         current = self.opportunities.opportunities.in_progress(contact.id, since)
         if current:
-            self._remind(current.id, REPLY_TITLE, at)
+            self.opportunities.remind(current.id, REPLY_TITLE, at)
             return
         stage = self.opportunities.active_stages(source.pipeline_id)[0]
         lead = Lead(name=contact.name, phone=contact.phone, email=None)
         owner = self._next_owner(source.id)
         card = self._card(lead, contact, source.pipeline_id, stage.id, source.name, owner=owner)
-        self._remind(card, REPLY_TITLE, at)
+        self.opportunities.remind(card, REPLY_TITLE, at)
 
     def answered(self, contact: Contact) -> None:
         """A clínica respondeu pelo celular: ninguém mais espera resposta. Sem commit."""
@@ -231,22 +231,3 @@ class IntakeService:
                 note=owner_note(None, owner.name),
             )
         return opportunity.id
-
-    def _remind(self, opportunity_id: uuid.UUID, title: str, since: datetime) -> None:
-        """
-        Só o histórico passaria despercebido: a tarefa aparece no card. O prazo conta da
-        primeira mensagem sem resposta, e insistir não o renova.
-        """
-        now = datetime.now(UTC)
-        if self.opportunities.tasks.has_automatic(opportunity_id, now + REPLY_SLA):
-            return
-        self.db.add(
-            Task(
-                request_id=uuid.uuid4(),
-                organization_id=self.organization_id,
-                opportunity_id=opportunity_id,
-                title=title,
-                due_at=min(since, now) + REPLY_SLA,
-                created_at=now,
-            )
-        )

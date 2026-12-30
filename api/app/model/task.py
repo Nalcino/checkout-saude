@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.model.base import Base, EncryptedText
 
-# Tempo para responder quem procurou a clínica.
+# Tempo para responder quem procurou a clínica ou fazer o primeiro contato.
 REPLY_SLA = timedelta(minutes=20)
 
 
@@ -48,7 +48,7 @@ class Task(Base):
     title: Mapped[str] = mapped_column(EncryptedText)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # Vazio nas tarefas criadas por uma integração.
+    # Vazio nas criadas pelo sistema: são as que têm prazo de resposta.
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Vazio também na concluída por uma resposta pelo celular da clínica.

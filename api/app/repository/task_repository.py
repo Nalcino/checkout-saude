@@ -32,7 +32,7 @@ class TaskRepository:
         )
 
     def has_automatic(self, opportunity_id: uuid.UUID, until: datetime) -> bool:
-        """Já há um aviso de integração que vence até lá? O remarcado para depois não conta."""
+        """Já há um aviso do sistema que vence até lá? O remarcado para depois não conta."""
         query = select(Task.id).where(
             Task.organization_id == self.organization_id,
             Task.opportunity_id == opportunity_id,
@@ -43,7 +43,7 @@ class TaskRepository:
         return self.db.scalar(query.limit(1)) is not None
 
     def automatic(self, opportunity_id: uuid.UUID) -> list[Task]:
-        """Avisos pendentes criados por uma integração."""
+        """Avisos pendentes criados pelo sistema."""
         return [t for t in self.of_opportunity(opportunity_id) if not t.created_by]
 
     def of_opportunity(self, opportunity_id: uuid.UUID) -> list[Task]:

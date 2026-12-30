@@ -419,7 +419,14 @@ def test_starting_a_conversation_requires_authorization(world, funnel, connected
     assert talk(world.manager, card, "Oi").status_code == 403
     url = f"{funnel.url}/contacts/{card['contact_id']}/consent"
     world.manager.put(url, json={"consent": "granted"}).raise_for_status()
+    opportunity = f"{funnel.url}/opportunities/{card['id']}"
+
+    def waiting():
+        return world.manager.get(opportunity).json()["opportunity"]["next_task"]
+
+    assert waiting()["title"] == "Fazer o primeiro contato"
     assert talk(world.manager, card, "Oi").status_code == 201
+    assert waiting() is None
 
 
 def test_who_reads_and_writes(world, connected, write, cards, talk):
