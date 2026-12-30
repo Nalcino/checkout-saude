@@ -4,7 +4,7 @@ import re
 import unicodedata
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -18,9 +18,22 @@ from pydantic import (
 )
 
 from app.gateway.evolution import ConnectionState
-from app.model import Consent, Direction, MessageKind, MessageStatus, OpportunityStatus, Role
+from app.model import (
+    AppointmentStatus,
+    Consent,
+    Direction,
+    GoogleLink,
+    GoogleStatus,
+    MessageKind,
+    MessageStatus,
+    OpportunityStatus,
+    Professional,
+    Role,
+)
+from app.repository.appointment_repository import AgendaRow
 from app.repository.opportunity_repository import Card
 from app.repository.task_repository import PendingTask
+from app.service.google_service import Busy, current_status
 from app.service.intake_service import Lead, Outcome
 from app.service.meta_service import MetaState
 
@@ -195,10 +208,17 @@ class ContactOut(Output):
 # Funis
 
 
+# Situação da consulta que traz o card para a etapa.
+StageAppointment = Literal["scheduled", "confirmed", "attended"]
+
+
 class StageIn(Input):
     id: uuid.UUID | None = Field(default=None, description="Vazio para uma etapa nova")
     name: Annotated[str, Field(max_length=60), AfterValidator(_clean)]
     won: bool = False
+    appointment: StageAppointment | None = Field(
+        default=None, description="Situação da consulta que traz o card para esta etapa"
+    )
 
 
 class PipelineIn(Input):
@@ -217,6 +237,7 @@ class StageOut(Output):
     id: uuid.UUID
     name: str
     won: bool
+    appointment: StageAppointment | None
 
 
 class PipelineOut(BaseModel):
@@ -284,6 +305,142 @@ class PendingTaskOut(TaskOut):
         )
 
 
+# Agenda
+
+
+class ProfessionalIn(Input):
+    name: Name
+
+
+class ProfessionalEditIn(ProfessionalIn):
+    active: bool
+
+
+class ProfessionalOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    active: bool
+    google: GoogleStatus | None = Field(description="Vazio quando este servidor não tem o Google")
+    google_calendar: str | None = Field(description="Pode ser um e-mail: só a gestão recebe")
+
+    @classmethod
+    def of(
+        cls, professional: Professional, link: GoogleLink | None, *, enabled: bool, staff: bool
+    ) -> "ProfessionalOut":
+        return cls(
+            id=professional.id,
+            name=professional.name,
+            active=professional.active,
+            google=current_status(link) if enabled else None,
+            google_calendar=link.calendar_name if link and staff else None,
+        )
+
+
+class GoogleLinkOut(BaseModel):
+    token: str
+    valid_hours: int
+
+
+class GoogleTokenIn(Input):
+    token: SecretStr = Field(min_length=1, max_length=100)
+
+
+class GoogleInvitationOut(Output):
+    organization_name: str
+    professional_name: str
+
+
+class GoogleStartOut(BaseModel):
+    url: str
+
+
+class GoogleFinishIn(Input):
+    state: SecretStr = Field(min_length=1, max_length=100)
+    code: SecretStr = Field(min_length=1, max_length=2000)
+
+
+class GoogleCalendarIn(Input):
+    calendar_id: str = Field(min_length=1, max_length=500)
+
+
+class GoogleCalendarOut(Output):
+    id: str
+    name: str
+    primary: bool
+
+
+class BusyPeriodOut(BaseModel):
+    professional_id: uuid.UUID
+    starts_at: datetime
+    ends_at: datetime
+
+
+class BusyOut(BaseModel):
+    periods: list[BusyPeriodOut]
+    unknown: list[uuid.UUID] = Field(description="Profissionais que não deu para consultar agora")
+
+    @classmethod
+    def of(cls, busy: Busy) -> "BusyOut":
+        periods = [
+            BusyPeriodOut(professional_id=who, starts_at=p.start, ends_at=p.end)
+            for who, p in busy.periods
+        ]
+        return cls(periods=periods, unknown=busy.unknown)
+
+
+class SlotIn(Input):
+    professional_id: uuid.UUID
+    starts_at: DueAt
+    minutes: int = Field(ge=5, le=720)
+
+
+class AppointmentIn(SlotIn):
+    request_id: uuid.UUID = Field(description="Gerado pela tela; repetir o envio não duplica")
+
+
+SeenAt = Annotated[
+    AwareDatetime,
+    Field(description="O horário que a tela mostrava. Se alguém remarcou, responde 409"),
+]
+
+
+class AppointmentEditIn(SlotIn):
+    seen_at: SeenAt
+
+
+class AppointmentStatusIn(Input):
+    status: Literal[
+        AppointmentStatus.CONFIRMED,
+        AppointmentStatus.ATTENDED,
+        AppointmentStatus.MISSED,
+        AppointmentStatus.CANCELED,
+    ]
+    seen_at: SeenAt
+
+
+class AppointmentOut(Output):
+    id: uuid.UUID
+    opportunity_id: uuid.UUID
+    professional_id: uuid.UUID
+    starts_at: datetime
+    minutes: int
+    status: AppointmentStatus
+
+
+class AgendaOut(AppointmentOut):
+    professional_name: str
+    contact_name: str
+    title: str
+    pipeline_id: uuid.UUID
+    owner_id: uuid.UUID | None
+    owner_name: str | None
+
+    @classmethod
+    def of(cls, row: AgendaRow) -> "AgendaOut":
+        own = AppointmentOut.model_validate(row.appointment).model_dump()
+        return cls(**own, **{f: getattr(row, f) for f in cls.model_fields if f not in own})
+
+
 # Oportunidades
 
 
@@ -332,12 +489,14 @@ class OpportunityOut(Output):
     stage_changed_at: datetime
     closed_at: datetime | None
     next_task: TaskOut | None = Field(description="Quem espera resposta, ou a que vence primeiro")
+    appointment_at: datetime | None = Field(description="Consulta marcada, ainda sem resultado")
 
     @classmethod
     def of(cls, card: Card) -> "OpportunityOut":
         extra = {
             "contact_name": card.contact_name,
             "owner_name": card.owner_name,
+            "appointment_at": card.appointment_at,
             "next_task": TaskOut.model_validate(card.next_task) if card.next_task else None,
         }
         own = {f: getattr(card.opportunity, f) for f in cls.model_fields if f not in extra}
@@ -351,12 +510,14 @@ class EventOut(Output):
     from_stage: str | None
     to_stage: str | None
     note: str | None
+    appointment_at: datetime | None = Field(description="Horário da consulta, na agenda")
 
 
 class OpportunityDetailOut(BaseModel):
     opportunity: OpportunityOut
     history: list[EventOut]
     tasks: list[TaskOut] = Field(description="Só as pendentes")
+    appointments: list[AgendaOut] = Field(description="Da mais recente à mais antiga")
     has_messages: bool = Field(description="Há conversa de WhatsApp com este contato")
 
 
@@ -543,6 +704,12 @@ class SalesOut(Output):
     with_value: int = Field(description="Vendas com valor preenchido, base do ticket médio")
 
 
+class VisitsOut(Output):
+    attended: int
+    missed: int
+    unrecorded: int = Field(description="Já passaram e ninguém disse se a pessoa foi")
+
+
 class StageReachOut(Output):
     name: str
     won: bool
@@ -575,6 +742,7 @@ class DashboardOut(Output):
     first_attendance_seconds: int | None = Field(description="Mediana entre os já atendidos")
     sales: SalesOut
     previous_sales: SalesOut
+    visits: VisitsOut = Field(description="Consultas com horário no período")
     funnel: list[StageReachOut]
     sources: list[SourceRowOut]
     losses: list[LossRowOut]

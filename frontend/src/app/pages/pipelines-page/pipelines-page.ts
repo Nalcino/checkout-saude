@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { MainNav } from '../../components/main-nav/main-nav';
-import { Organization, Pipeline, StageDraft } from '../../models/crm.model';
+import { Organization, Pipeline, StageAppointment, StageDraft } from '../../models/crm.model';
 import { Action } from '../../services/action';
 import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
@@ -67,7 +67,8 @@ export class PipelinesPage implements OnInit {
   protected readonly changed = computed(() => {
     const before = this.original();
     if (!before) return true;
-    const view = (stages: StageDraft[]) => JSON.stringify(stages.map((s) => [s.id, s.name, s.won]));
+    const view = (stages: StageDraft[]) =>
+      JSON.stringify(stages.map((s) => [s.id, s.name, s.won, s.appointment]));
     return before.name !== this.name() || view(before.stages) !== view(this.rows());
   });
 
@@ -110,11 +111,19 @@ export class PipelinesPage implements OnInit {
     this.original.set(pipeline);
     this.name.set(pipeline?.name ?? '');
     const stages: StageDraft[] = pipeline?.stages ?? [
-      { name: 'Novo lead', won: false },
-      { name: 'Em atendimento', won: false },
-      { name: 'Venda', won: true },
+      { name: 'Novo lead', won: false, appointment: null },
+      { name: 'Em atendimento', won: false, appointment: null },
+      { name: 'Venda', won: true, appointment: null },
     ];
-    this.rows.set(stages.map(({ id, name, won }) => ({ key: this.keys++, id, name, won })));
+    this.rows.set(
+      stages.map(({ id, name, won, appointment }) => ({
+        key: this.keys++,
+        id,
+        name,
+        won,
+        appointment,
+      })),
+    );
     this.editing.set(true);
   }
 
@@ -128,12 +137,30 @@ export class PipelinesPage implements OnInit {
     this.rows.update((rows) => rows.map((row) => (row.key === key ? { ...row, ...changes } : row)));
   }
 
+  /** Cada situação da agenda leva a uma etapa só: escolher aqui tira da outra. */
+  protected follow(key: number, value: string): void {
+    const appointment = (value || null) as StageAppointment;
+    this.rows.update((rows) =>
+      rows.map((row) =>
+        row.key === key
+          ? { ...row, appointment }
+          : appointment && row.appointment === appointment
+            ? { ...row, appointment: null }
+            : row,
+      ),
+    );
+  }
+
   protected add(): void {
     const key = this.keys++;
     this.rows.update((rows) => {
       // Antes da venda final, que costuma ser a última.
       const at = rows.at(-1)?.won ? rows.length - 1 : rows.length;
-      return [...rows.slice(0, at), { key, name: '', won: false }, ...rows.slice(at)];
+      return [
+        ...rows.slice(0, at),
+        { key, name: '', won: false, appointment: null },
+        ...rows.slice(at),
+      ];
     });
     this.focus(key, 'input');
   }
@@ -157,7 +184,12 @@ export class PipelinesPage implements OnInit {
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     const name = this.name().trim();
-    const stages = this.rows().map(({ id, name, won }) => ({ id, name: name.trim(), won }));
+    const stages = this.rows().map(({ id, name, won, appointment }) => ({
+      id,
+      name: name.trim(),
+      won,
+      appointment,
+    }));
     const names = stages.map((stage) => normalize(stage.name));
     const problem = !name
       ? 'Dê um nome ao funil.'
@@ -167,7 +199,9 @@ export class PipelinesPage implements OnInit {
           ? 'Há etapas com o mesmo nome.'
           : stages[0].won
             ? 'A primeira etapa não pode ser de venda.'
-            : '';
+            : stages[0].appointment
+              ? 'A primeira etapa não pode acompanhar a agenda.'
+              : '';
     if (problem) {
       this.action.clear();
       this.action.error.set(problem);

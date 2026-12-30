@@ -1,0 +1,55 @@
+<main class="access">
+  <div>
+    <img class="brand" src="anx-logo.png" alt="ANX" />
+    <section class="box">
+      <h1>{{ done() ? 'Agenda conectada' : 'Conectar Google Agenda' }}</h1>
+      @if (done()) {
+        <p>
+          As consultas marcadas pela ANX vão aparecer em uma agenda nova na sua conta, com o nome da
+          clínica. Pode fechar esta página.
+        </p>
+        <p>
+          Para encerrar o acesso, peça à ANX ou remova o aplicativo nas configurações de segurança
+          da sua conta Google.
+        </p>
+      } @else if (calendars(); as list) {
+        <form (submit)="choose($event, which.value)">
+          <label class="field">
+            Em qual agenda ficam seus compromissos?
+            <select #which>
+              @for (item of list; track item.id) {
+                <option [value]="item.id">
+                  {{ item.name }}{{ item.primary ? ' (principal)' : '' }}
+                </option>
+              }
+            </select>
+          </label>
+          <p>Os horários ocupados nela deixam de ser oferecidos aos pacientes.</p>
+          <button class="primary" type="submit" [disabled]="action.busy()">Usar esta agenda</button>
+        </form>
+      } @else if (invitation(); as found) {
+        <p>
+          <b>{{ found.professional_name }}</b>, a ANX marca consultas para
+          <b>{{ found.organization_name }}</b> e quer evitar horários em que você já tem
+          compromisso.
+        </p>
+        <ul>
+          <li>A ANX vê só os horários ocupados, nunca o título ou os detalhes.</li>
+          <li>As consultas marcadas aparecem em uma agenda nova na sua conta.</li>
+          <li>Suas outras agendas não são alteradas.</li>
+          <li>A senha é digitada no site do Google. A ANX não tem acesso a ela.</li>
+        </ul>
+        <button class="primary" type="button" [disabled]="action.busy()" (click)="leave()">
+          Continuar com o Google
+        </button>
+        <p class="tip">Na tela do Google, marque todas as permissões pedidas.</p>
+      } @else if (action.busy()) {
+        <p>Carregando…</p>
+      }
+      @if (action.error()) {
+        <p class="error" role="alert">{{ action.error() }}</p>
+      }
+      <p role="status">{{ action.status() }}</p>
+    </section>
+  </div>
+</main>

@@ -13,6 +13,7 @@ from app.repository.dashboard_repository import (
     Period,
     Sales,
     SourceRow,
+    Visits,
 )
 from app.repository.pipeline_repository import PipelineRepository
 from app.service.crm_rules import reached_by_stage
@@ -36,6 +37,7 @@ class Dashboard:
     first_attendance_seconds: int | None
     sales: Sales
     previous_sales: Sales
+    visits: Visits
     funnel: list[StageReach]
     sources: list[SourceRow]
     losses: list[LossRow]
@@ -67,6 +69,7 @@ class DashboardService:
             first_attendance_seconds=seconds,
             sales=numbers.sales(period),
             previous_sales=numbers.sales(before),
+            visits=numbers.visits(period),
             funnel=[
                 StageReach(stage.name, stage.won, count)
                 for stage, count in zip(stages, reached, strict=True)

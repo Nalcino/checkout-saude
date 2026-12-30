@@ -5,9 +5,19 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.model import Opportunity, OpportunityEvent, OpportunityStatus, Role, Stage, Task, User
+from app.model import (
+    AppointmentStatus,
+    Opportunity,
+    OpportunityEvent,
+    OpportunityStatus,
+    Role,
+    Stage,
+    Task,
+    User,
+)
 from app.model.errors import ConflictError, ForbiddenError, InvalidError, NotFoundError
 from app.model.task import REPLY_SLA
+from app.repository.appointment_repository import AgendaRow, AppointmentRepository
 from app.repository.contact_repository import ContactRepository
 from app.repository.opportunity_repository import (
     Card,
@@ -17,7 +27,13 @@ from app.repository.opportunity_repository import (
 )
 from app.repository.pipeline_repository import PipelineRepository
 from app.repository.task_repository import TaskRepository
-from app.service.crm_rules import check_can_change, describe_edit, owner_note, status_after_move
+from app.service.crm_rules import (
+    check_can_change,
+    describe_edit,
+    owner_note,
+    stage_for_appointment,
+    status_after_move,
+)
 
 CARDS_PER_STAGE = 50
 # Tarefa criada quando chega uma mensagem de quem já tem uma oportunidade.
@@ -41,6 +57,7 @@ class OpportunityService:
         self.pipelines = PipelineRepository(db, organization_id)
         self.contacts = ContactRepository(db, organization_id)
         self.tasks = TaskRepository(db, organization_id)
+        self.appointments = AppointmentRepository(db, organization_id)
 
     def board(self, pipeline_id: uuid.UUID) -> list[BoardColumn]:
         if not self.pipelines.get(pipeline_id):
@@ -62,10 +79,15 @@ class OpportunityService:
         cursor = self._card(before).opportunity if before else None
         return self.opportunities.list(filters, before=cursor, limit=limit)
 
-    def view(self, opportunity_id: uuid.UUID) -> "tuple[Card, list[EventRow], list[Task]]":
-        card = self._card(opportunity_id)
-        events = self.opportunities.events(opportunity_id)
-        return card, events, self.tasks.of_opportunity(opportunity_id)
+    def view(
+        self, opportunity_id: uuid.UUID
+    ) -> "tuple[Card, list[EventRow], list[Task], list[AgendaRow]]":
+        return (
+            self._card(opportunity_id),
+            self.opportunities.events(opportunity_id),
+            self.tasks.of_opportunity(opportunity_id),
+            self.appointments.of_opportunity(opportunity_id),
+        )
 
     def operators(self) -> "list[User]":
         return self.opportunities.operators()
@@ -170,12 +192,36 @@ class OpportunityService:
         target = stages.get(to_stage_id)
         if not target:
             raise InvalidError("Etapa não encontrada neste funil", "to_stage_id")
+        self._place(actor, opportunity, target)
+        self.db.commit()
+        return self._card(opportunity_id)
+
+    def _place(self, actor: User, opportunity: Opportunity, target: Stage) -> None:
         now = datetime.now(UTC)
+        origin = opportunity.stage_id
         opportunity.status = status_after_move(opportunity.status, target.won)
         opportunity.closed_at = now if target.won else None
         opportunity.stage_id, opportunity.stage_changed_at = target.id, now
         kind = "won" if target.won else "moved"
-        return self.save(actor, opportunity, kind, from_stage=from_stage_id, to_stage=target.id)
+        self.record(opportunity.id, kind, actor_id=actor.id, from_stage=origin, to_stage=target.id)
+
+    def follow_appointment(
+        self, actor: User, opportunity: Opportunity, before: str | None, after: str
+    ) -> None:
+        """Leva o card para a etapa da consulta, se o funil tiver uma. Sem commit."""
+        pipeline = self.pipelines.get_locked(opportunity.pipeline_id, shared=True)
+        stages = self.pipelines.stages(opportunity.pipeline_id)
+        current = next((s for s in stages if s.id == opportunity.stage_id), None)
+        if not pipeline or not pipeline.active or not current:
+            return
+        if target := stage_for_appointment(stages, current, before, after):
+            self._place(actor, opportunity, target)
+
+    def finish_appointment_tasks(self, actor: User, opportunity_id: uuid.UUID) -> None:
+        """A consulta mudou: o que a agenda pediu antes não vale mais. Sem commit."""
+        for task in self.tasks.of_opportunity(opportunity_id):
+            if task.appointment_id:
+                task.done_at, task.done_by = datetime.now(UTC), actor.id
 
     def lose(self, actor: User, opportunity_id: uuid.UUID, loss_reason_id: uuid.UUID) -> Card:
         """Mantém a etapa em que se perdeu, para mostrar onde o funil vaza."""
@@ -185,6 +231,18 @@ class OpportunityService:
         reason = self.pipelines.loss_reason(loss_reason_id)
         if not reason or not reason.active:
             raise InvalidError("Motivo não encontrado", "loss_reason_id")
+        if appointment := self.appointments.upcoming_of(opportunity_id):
+            if appointment.starts_at <= datetime.now(UTC):
+                raise ConflictError("Registre antes se a pessoa compareceu ou faltou à consulta")
+            # Senão o horário do profissional ficaria preso.
+            appointment.status = AppointmentStatus.CANCELED
+            self.record(
+                opportunity_id,
+                "appt_canceled",
+                actor_id=actor.id,
+                appointment_at=appointment.starts_at,
+            )
+        self.finish_appointment_tasks(actor, opportunity_id)
         opportunity.status = OpportunityStatus.LOST
         opportunity.loss_reason_id = reason.id
         opportunity.closed_at = datetime.now(UTC)
@@ -314,6 +372,7 @@ class OpportunityService:
         to_stage: uuid.UUID | None = None,
         note: str | None = None,
         request_id: uuid.UUID | None = None,
+        appointment_at: datetime | None = None,
     ) -> None:
         """Acrescenta ao histórico, sem commit. Sem autor, foi uma integração."""
         self.db.flush()
@@ -327,5 +386,6 @@ class OpportunityService:
                 to_stage_id=to_stage,
                 note=note,
                 request_id=request_id,
+                appointment_at=appointment_at,
             )
         )

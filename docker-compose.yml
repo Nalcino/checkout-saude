@@ -53,6 +53,13 @@ services:
       META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
       META_TOKEN: ${META_TOKEN:-}
       META_URL: ${META_URL:-https://graph.facebook.com/v27.0}
+      # Sem os dois primeiros, o botão do Google Agenda não aparece. Ver docs/google-agenda.md.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_AUTH_URL: ${GOOGLE_AUTH_URL:-https://accounts.google.com/o/oauth2/v2/auth}
+      GOOGLE_OAUTH_URL: ${GOOGLE_OAUTH_URL:-https://oauth2.googleapis.com}
+      GOOGLE_API_URL: ${GOOGLE_API_URL:-https://www.googleapis.com/calendar/v3}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4200}
     networks: [default, whatsapp]
     read_only: true
     cap_drop: [ALL]

@@ -103,3 +103,5 @@ class OpportunityEvent(Base):
     to_stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stages.id"))
     # Texto da anotação ou da tarefa. Cifrado: costuma falar do tratamento.
     note: Mapped[str | None] = mapped_column(EncryptedText)
+    # Horário da consulta, nos registros da agenda. A tela mostra no fuso de quem vê.
+    appointment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

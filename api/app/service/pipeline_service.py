@@ -9,7 +9,12 @@ from app.model.errors import ConflictError, InvalidError, NotFoundError
 from app.repository.audit_repository import AuditRepository
 from app.repository.lead_source_repository import LeadSourceRepository
 from app.repository.pipeline_repository import PipelineRepository
-from app.service.crm_rules import DEFAULT_LOSS_REASONS, DEFAULT_PIPELINES, stages_error
+from app.service.crm_rules import (
+    DEFAULT_APPOINTMENT_STAGES,
+    DEFAULT_LOSS_REASONS,
+    DEFAULT_PIPELINES,
+    stages_error,
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +24,8 @@ class StageSpec:
     name: str
     won: bool
     id: uuid.UUID | None = None
+    # Situação da consulta que traz o card para esta etapa.
+    appointment: str | None = None
 
 
 class PipelineService:
@@ -31,7 +38,14 @@ class PipelineService:
     def add_defaults(self) -> None:
         """Funis iniciais de uma clínica nova. Quem chama faz o commit."""
         for position, (name, stages) in enumerate(DEFAULT_PIPELINES.items()):
-            specs = [StageSpec(stage, won=stage == stages[-1]) for stage in stages]
+            specs = [
+                StageSpec(
+                    stage,
+                    won=stage == stages[-1],
+                    appointment=DEFAULT_APPOINTMENT_STAGES.get(stage),
+                )
+                for stage in stages
+            ]
             self._add(name, position, specs)
         for name in DEFAULT_LOSS_REASONS:
             self.db.add(LossReason(organization_id=self.organization_id, name=name, active=True))
@@ -66,7 +80,10 @@ class PipelineService:
         if not pipeline:
             raise NotFoundError("Funil não encontrado")
         current = {stage.id: stage for stage in self.pipelines.stages(pipeline.id)}
-        now = (pipeline.name, [StageSpec(s.name, s.won, s.id) for s in current.values()])
+        now = (
+            pipeline.name,
+            [StageSpec(s.name, s.won, s.id, s.appointment) for s in current.values()],
+        )
         if seen and seen != now:
             raise ConflictError("Outra pessoa alterou este funil. Abra-o de novo antes de salvar")
         kept = [stage.id for stage in stages if stage.id]
@@ -95,6 +112,7 @@ class PipelineService:
             if stage.won != spec.won and in_use.get(stage.id):
                 raise ConflictError(f"“{stage.name}” tem oportunidades e não pode mudar de tipo")
             stage.name, stage.won, stage.position = spec.name, spec.won, position
+            stage.appointment = spec.appointment
         pipeline.name, pipeline.active = name, active
         return self._save(actor, pipeline, "pipeline.edited")
 
@@ -120,7 +138,7 @@ class PipelineService:
 
     @staticmethod
     def _check(stages: "list[StageSpec]") -> None:
-        if message := stages_error([(s.name, s.won) for s in stages]):
+        if message := stages_error(stages):
             raise InvalidError(message, "stages")
 
     def _add(self, name: str, position: int, stages: "list[StageSpec]") -> Pipeline:
@@ -145,6 +163,7 @@ class PipelineService:
                 name=spec.name,
                 position=position,
                 won=spec.won,
+                appointment=spec.appointment,
                 active=True,
             )
         )

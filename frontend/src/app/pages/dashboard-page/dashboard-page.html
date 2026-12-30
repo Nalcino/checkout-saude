@@ -67,6 +67,20 @@
             }
           </dd>
         </div>
+        <div>
+          <dt>Faltas às consultas</dt>
+          <dd>{{ percent(d.visits.missed, d.visits.missed + d.visits.attended) }}</dd>
+          <dd class="hint">
+            @if (d.visits.missed + d.visits.attended; as total) {
+              {{ whole(d.visits.missed) }} de {{ whole(total) }}
+            } @else {
+              Nenhuma presença registrada
+            }
+            @if (d.visits.unrecorded) {
+              <br />{{ whole(d.visits.unrecorded) }} sem registro
+            }
+          </dd>
+        </div>
       </dl>
 
       <div class="grid">

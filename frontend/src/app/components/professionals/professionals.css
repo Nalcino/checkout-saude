@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  gap: 18px;
+}
+
+.actions button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+}
+
+.actions .danger,
+.broken {
+  color: var(--danger);
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+a.primary {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  text-decoration: none;
+}

@@ -6,6 +6,8 @@ from sqlalchemy import Select, and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from app.model import (
+    UPCOMING,
+    Appointment,
     Contact,
     Membership,
     Opportunity,
@@ -29,6 +31,7 @@ class Card:
     contact_name: str
     owner_name: str | None
     next_task: Task | None
+    appointment_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class EventRow:
     from_stage: str | None
     to_stage: str | None
     note: str | None
+    appointment_at: datetime | None
 
 
 class OpportunityRepository:
@@ -64,10 +68,17 @@ class OpportunityRepository:
             .scalar_subquery()
         )
         return (
-            select(Opportunity, Contact.name, User.name, Task)
+            select(Opportunity, Contact.name, User.name, Task, Appointment.starts_at)
             .join(Contact, Contact.id == Opportunity.contact_id)
             .outerjoin(User, User.id == Opportunity.owner_id)
             .outerjoin(Task, Task.id == next_task)
+            # No máximo uma: o banco não aceita duas por acontecer.
+            .outerjoin(
+                Appointment,
+                and_(
+                    Appointment.opportunity_id == Opportunity.id, Appointment.status.in_(UPCOMING)
+                ),
+            )
             .where(Opportunity.organization_id == self.organization_id)
         )
 
@@ -184,6 +195,7 @@ class OpportunityRepository:
                 origin.name,
                 target.name,
                 OpportunityEvent.note,
+                OpportunityEvent.appointment_at,
             )
             .outerjoin(User, User.id == OpportunityEvent.actor_id)
             .outerjoin(origin, origin.id == OpportunityEvent.from_stage_id)

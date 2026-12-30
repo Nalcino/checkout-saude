@@ -11,6 +11,7 @@ const NUMBERS: Dashboard = {
   first_attendance_seconds: 2_700,
   sales: { count: 6, value_cents: 1_500_000, with_value: 5 },
   previous_sales: { count: 6, value_cents: 0, with_value: 0 },
+  visits: { attended: 15, missed: 5, unrecorded: 2 },
   funnel: [
     { name: 'Novo lead', won: false, leads: 1040 },
     { name: 'Em atendimento', won: false, leads: 520 },
@@ -33,6 +34,7 @@ const EMPTY: Dashboard = {
   first_attendance_seconds: null,
   sales: { count: 0, value_cents: 0, with_value: 0 },
   funnel: STAGES.map((s) => ({ name: s.name, won: s.won, leads: 0 })),
+  visits: { attended: 0, missed: 0, unrecorded: 0 },
   sources: [],
   losses: [],
   operators: null,
@@ -90,6 +92,7 @@ describe('DashboardPage', () => {
     // Ticket médio só entre as vendas com valor.
     expect(text()).toMatch(/Ticket médio R\$\s3\.000/);
     expect(text()).toContain('1 sem valor preenchido');
+    expect(text()).toContain('Faltas às consultas25% 5 de 20 2 sem registro');
     expect(text()).toContain('Viraram venda: 104 de 1.040 (10%)');
     const bars = [...page.querySelectorAll<HTMLElement>('.bars i')].map((i) => i.style.width);
     expect(bars.slice(0, 3)).toEqual(['100%', '50%', '10%']);
@@ -103,6 +106,7 @@ describe('DashboardPage', () => {
     await render();
     expect(text()).toContain('Nenhum lead entrou');
     expect(text()).toContain('Ticket médio –');
+    expect(text()).toContain('Nenhuma presença registrada');
     expect(text()).not.toMatch(/NaN|Infinity|Equipe/);
   });
 

@@ -10,10 +10,12 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db, set_actor
 from app.gateway.evolution import Evolution
+from app.gateway.google import Google
 from app.gateway.meta import Meta
 from app.model import Role, User
 from app.model.errors import ConflictError, ForbiddenError
 from app.service.auth_service import AuthService
+from app.service.google_service import GoogleService
 from app.service.organization_service import OrganizationService
 from app.service.permissions import STAFF, sees_all_organizations
 
@@ -49,6 +51,19 @@ def meta_gateway(settings: Config) -> Meta | None:
 
 
 MetaGateway = Annotated[Meta | None, Depends(meta_gateway)]
+
+
+@lru_cache
+def _google() -> Google:
+    return Google(get_settings())
+
+
+def google_gateway(settings: Config) -> Google | None:
+    """None quando o Google Agenda não está configurado neste servidor."""
+    return _google() if settings.google_enabled else None
+
+
+GoogleGateway = Annotated[Google | None, Depends(google_gateway)]
 
 
 Token = Annotated[str | None, Depends(session_token)]
@@ -90,6 +105,15 @@ def active_tenant(organization_id: uuid.UUID, _user: CurrentUser, db: Db) -> uui
         raise ConflictError("A clínica está desativada")
     return organization.id
 
+
+def google_service(
+    organization_id: uuid.UUID, db: Db, gateway: GoogleGateway, settings: Config
+) -> GoogleService:
+    return GoogleService(db, organization_id, gateway, settings.public_url)
+
+
+# A clínica vem da URL: a rota também precisa pedir Tenant ou ActiveTenant.
+GoogleAgenda = Annotated[GoogleService, Depends(google_service)]
 
 Tenant = Annotated[uuid.UUID, Depends(tenant)]
 ActiveTenant = Annotated[uuid.UUID, Depends(active_tenant)]

@@ -1,0 +1,110 @@
+<aside aria-label="Profissionais">
+  <header>
+    <h2>Profissionais</h2>
+    <button class="close" type="button" (click)="closed.emit()">Fechar</button>
+  </header>
+  <form (submit)="save($event, name)">
+    <label class="field">
+      {{ editing() ? 'Novo nome de ' + editing()!.name : 'Nome do profissional' }}
+      <input #name maxlength="120" autocomplete="off" [value]="editing()?.name ?? ''" />
+    </label>
+    @if (action.error()) {
+      <p class="error" role="alert">{{ action.error() }}</p>
+    }
+    <button class="primary" type="submit" [disabled]="action.busy()">
+      {{ editing() ? 'Salvar nome' : 'Cadastrar' }}
+    </button>
+    @if (editing()) {
+      <button class="secondary" type="button" (click)="edit(null)">Cancelar</button>
+    }
+  </form>
+  <p role="status">{{ action.status() }}</p>
+  <ol>
+    @for (item of list(); track item.id) {
+      <li>
+        <b>{{ item.name }}</b>
+        @if (!item.active) {
+          <span>Desativado</span>
+        }
+        <div class="actions">
+          <button
+            type="button"
+            [attr.aria-label]="'Mudar o nome de ' + item.name"
+            (click)="edit(item)"
+          >
+            Mudar nome
+          </button>
+          <button
+            type="button"
+            [attr.aria-label]="(item.active ? 'Desativar ' : 'Reativar ') + item.name"
+            [disabled]="action.busy()"
+            (click)="setActive(item, !item.active)"
+          >
+            {{ item.active ? 'Desativar' : 'Reativar' }}
+          </button>
+        </div>
+        @if (item.google) {
+          @if (item.google === 'connected') {
+            <span>Google Agenda conectado: {{ item.google_calendar }}</span>
+          } @else if (item.google === 'broken') {
+            <span class="broken">O Google encerrou a autorização. Conecte de novo.</span>
+          } @else if (item.google === 'waiting' && link()?.id !== item.id) {
+            <span>Aguardando autorizar no Google</span>
+          }
+          @if (link()?.id === item.id && item.google !== 'connected') {
+            <div class="note">
+              <a class="primary" [href]="link()!.url" target="_blank" rel="noopener"
+                >Entrar no Google agora</a
+              >
+              <label class="field">
+                Ou envie este link a {{ item.name }}
+                <input #url readonly [value]="link()!.url" (focus)="url.select()" />
+              </label>
+              <button class="secondary" type="button" (click)="copy(url)">Copiar link</button>
+              <p class="tip">
+                Envie só a essa pessoa: quem abrir conecta a própria agenda. Funciona uma vez e vale
+                por {{ link()!.hours }} horas.
+              </p>
+            </div>
+          }
+          @if (leaving() === item.id) {
+            <p>O CRM deixa de ver os horários ocupados. O que já está na agenda ANX continua lá.</p>
+          }
+          <div class="actions">
+            @if (leaving() === item.id) {
+              <button
+                class="danger"
+                type="button"
+                [disabled]="action.busy()"
+                (click)="disconnect(item)"
+              >
+                Confirmar
+              </button>
+              <button type="button" (click)="leaving.set('')">Voltar</button>
+            } @else {
+              @if (item.active && item.google !== 'connected') {
+                <button
+                  type="button"
+                  [attr.aria-label]="connectLabel(item) + ' de ' + item.name"
+                  [disabled]="action.busy()"
+                  (click)="askLink(item)"
+                >
+                  {{ connectLabel(item) }}
+                </button>
+              }
+              @if (item.google === 'connected' || item.google === 'broken') {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Desconectar o Google Agenda de ' + item.name"
+                  (click)="leaving.set(item.id)"
+                >
+                  Desconectar
+                </button>
+              }
+            }
+          </div>
+        }
+      </li>
+    }
+  </ol>
+</aside>

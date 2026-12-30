@@ -12,12 +12,24 @@ export const routes: Routes = [
     title: 'Criar senha · ANX',
     loadComponent: () => import('./pages/invite-page/invite-page').then((m) => m.InvitePage),
   },
+  // A volta do Google cai no segundo endereço, que o nginx deixa fora do log.
+  ...['conectar-agenda', 'conectar-agenda/retorno'].map((path) => ({
+    path,
+    title: 'Conectar Google Agenda · ANX',
+    loadComponent: () => import('./pages/connect-page/connect-page').then((m) => m.ConnectPage),
+  })),
   {
     path: '',
     pathMatch: 'full',
     title: 'Funil · ANX',
     canActivate: [signedIn],
     loadComponent: () => import('./pages/board-page/board-page').then((m) => m.BoardPage),
+  },
+  {
+    path: 'agenda',
+    title: 'Agenda · ANX',
+    canActivate: [signedIn],
+    loadComponent: () => import('./pages/agenda-page/agenda-page').then((m) => m.AgendaPage),
   },
   {
     path: 'indicadores',

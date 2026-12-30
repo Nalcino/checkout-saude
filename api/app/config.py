@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     meta_token: SecretStr = SecretStr("")
     meta_url: str = "https://graph.facebook.com/v27.0"
 
+    # Endereço da tela, para a volta do Google e os links dos eventos.
+    public_url: str = "http://localhost:4200"
+    # Aplicativo da ANX no Google. Sem os dois, o Google Agenda fica desligado.
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    google_auth_url: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_oauth_url: str = "https://oauth2.googleapis.com"
+    google_api_url: str = "https://www.googleapis.com/calendar/v3"
+
     session_idle_minutes: int = 60
     session_max_hours: int = 12
     invite_hours: int = 72
@@ -55,6 +64,14 @@ class Settings(BaseSettings):
     @property
     def whatsapp_enabled(self) -> bool:
         return bool(self.evolution_url and self.evolution_key.get_secret_value())
+
+    @property
+    def google_cookie_name(self) -> str:
+        return "__Host-google" if self.is_production else "google"
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret.get_secret_value())
 
     @property
     def meta_enabled(self) -> bool:
@@ -89,6 +106,14 @@ class Settings(BaseSettings):
             raise ValueError("Os segredos META_ precisam de pelo menos 32 caracteres")
         if self.is_production and not self.meta_url.startswith("https://"):
             raise ValueError("META_URL precisa usar HTTPS em produção")
+        if bool(self.google_client_id) != bool(self.google_client_secret.get_secret_value()):
+            raise ValueError("Preencha GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET, ou nenhum")
+        urls = (self.public_url, self.google_auth_url, self.google_oauth_url, self.google_api_url)
+        if any(url.endswith("/") for url in urls):
+            raise ValueError("PUBLIC_URL e os endereços GOOGLE_ não terminam com barra")
+        insecure = any(not url.startswith("https://") for url in urls)
+        if self.is_production and self.google_enabled and insecure:
+            raise ValueError("PUBLIC_URL e os endereços GOOGLE_ precisam usar HTTPS em produção")
         return self
 
 

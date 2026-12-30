@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import {
+  Appointment,
   Column,
   Consent,
   Contact,
@@ -11,6 +12,7 @@ import {
   Organization,
   PendingTask,
   Pipeline,
+  Slot,
   Task,
   User,
 } from '../models/crm.model';
@@ -255,6 +257,17 @@ export class BoardStore {
     }
   }
 
+  /** Quem veio da agenda só conhece a oportunidade. */
+  async openById(id: string): Promise<void> {
+    const opening = ++this.opening;
+    try {
+      const { opportunity } = await this.api.opportunity(this.organizationId(), id);
+      if (opening === this.opening) await this.open(opportunity);
+    } catch (error) {
+      if (opening === this.opening) this.fail(error);
+    }
+  }
+
   /** A tarefa pode ser de outro funil: o painel precisa das etapas do funil certo. */
   async openTask(task: PendingTask): Promise<void> {
     if (task.pipeline_id !== this.pipelineId()) {
@@ -325,6 +338,33 @@ export class BoardStore {
     return this.change(card, `Tarefa concluída: ${task.title}.`, (org) =>
       this.api.finishTask(org, task.id, true),
     );
+  }
+
+  book(card: Opportunity, body: Slot & { request_id: string }): Promise<boolean> {
+    return this.change(card, `Consulta de ${card.contact_name} marcada.`, (org) =>
+      this.api.book(org, card.id, body),
+    );
+  }
+
+  reschedule(card: Opportunity, seen: Appointment, slot: Slot): Promise<boolean> {
+    return this.change(card, 'Consulta remarcada. Falta confirmar o novo horário.', (org) =>
+      this.api.reschedule(org, seen, slot),
+    );
+  }
+
+  setAppointment(
+    card: Opportunity,
+    seen: Appointment,
+    status: Appointment['status'],
+  ): Promise<boolean> {
+    const done = {
+      scheduled: '',
+      confirmed: 'Consulta confirmada.',
+      attended: `${card.contact_name} compareceu.`,
+      missed: `Falta de ${card.contact_name} registrada.`,
+      canceled: 'Consulta desmarcada.',
+    }[status];
+    return this.change(card, done, (org) => this.api.setAppointment(org, seen, status));
   }
 
   addNote(card: Opportunity, text: string): Promise<boolean> {

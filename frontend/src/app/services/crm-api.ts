@@ -3,6 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   Account,
+  AgendaItem,
+  Appointment,
+  Busy,
+  GoogleCalendar,
+  GoogleInvitation,
   Column,
   Consent,
   Conversation,
@@ -24,8 +29,10 @@ import {
   Organization,
   PendingTask,
   Pipeline,
+  Professional,
   PipelineChanges,
   RowResult,
+  Slot,
   StageDraft,
   Task,
   User,
@@ -170,6 +177,51 @@ export class CrmApi {
     this.put<Task>(`/organizations/${org}/tasks/${id}`, { title, due_at });
   finishTask = (org: string, id: string, done: boolean) =>
     this.put<Task>(`/organizations/${org}/tasks/${id}/done`, { done });
+  professionals = (org: string) => this.get<Professional[]>(`/organizations/${org}/professionals`);
+  createProfessional = (org: string, name: string) =>
+    this.post<Professional>(`/organizations/${org}/professionals`, { name });
+  editProfessional = (org: string, id: string, name: string, active: boolean) =>
+    this.put<Professional>(`/organizations/${org}/professionals/${id}`, { name, active });
+  /** O código vai em um link para o profissional, e só aparece uma vez. */
+  googleLink = (org: string, professional: string) =>
+    this.post<{ token: string; valid_hours: number }>(
+      `/organizations/${org}/professionals/${professional}/google`,
+      {},
+    );
+  disconnectGoogle = (org: string, professional: string) =>
+    firstValueFrom(
+      this.http.delete<void>(`/api/organizations/${org}/professionals/${professional}/google`),
+    );
+  busy = (org: string, start: Date, end: Date) =>
+    this.get<Busy>(
+      `/organizations/${org}/busy?start=${start.toISOString()}&end=${end.toISOString()}`,
+    );
+
+  // Sem conta: valem o código do link e, na volta, o cookie deste navegador.
+  googleInvitation = (token: string) =>
+    this.post<GoogleInvitation>('/google/invitation', { token });
+  googleStart = (token: string) => this.post<{ url: string }>('/google/start', { token });
+  googleFinish = (state: string, code: string) =>
+    this.post<GoogleCalendar[]>('/google/finish', { state, code });
+  googleChoose = (calendar_id: string) => this.post<void>('/google/calendar', { calendar_id });
+
+  agenda = (org: string, start: Date, end: Date) =>
+    this.get<AgendaItem[]>(
+      `/organizations/${org}/appointments?start=${start.toISOString()}&end=${end.toISOString()}`,
+    );
+  book = (org: string, opportunity: string, body: Slot & { request_id: string }) =>
+    this.post<Appointment>(`/organizations/${org}/opportunities/${opportunity}/appointments`, body);
+  /** `seen_at` é o horário que a tela mostrava: a API recusa se alguém remarcou. */
+  reschedule = (org: string, seen: Appointment, slot: Slot) =>
+    this.put<Appointment>(`/organizations/${org}/appointments/${seen.id}`, {
+      ...slot,
+      seen_at: seen.starts_at,
+    });
+  setAppointment = (org: string, seen: Appointment, status: Appointment['status']) =>
+    this.put<Appointment>(`/organizations/${org}/appointments/${seen.id}/status`, {
+      status,
+      seen_at: seen.starts_at,
+    });
   addNote = (org: string, opportunity: string, text: string) =>
     this.post<Opportunity>(`/organizations/${org}/opportunities/${opportunity}/notes`, { text });
 

@@ -48,13 +48,13 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 │   ├── migrations/       # evolução do banco (Alembic)
 │   └── tests/            # testes, separados por camada
 ├── frontend/src/app/
-│   ├── pages/            # telas: entrar, convite, quadro, indicadores, entrada de leads, funis, clínicas e usuários
+│   ├── pages/            # telas: entrar, convite, quadro, agenda, indicadores, entrada de leads, funis, clínicas e usuários
 │   ├── components/       # partes do quadro
 │   ├── services/         # chamadas à API, sessão e estado do quadro
 │   └── models/           # formatos dos dados
 ├── infra/postgres/       # criação do usuário restrito da API
 ├── infra/production/     # servidor na internet: instalar, atualizar e restaurar backup
-└── docs/                 # arquitetura, segurança, WhatsApp e Meta Lead Ads
+└── docs/                 # arquitetura, segurança, WhatsApp, Meta Lead Ads e Google Agenda
 ```
 
 ## Branches

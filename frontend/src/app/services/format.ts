@@ -1,4 +1,4 @@
-import { OpportunityEvent, Role, Task } from '../models/crm.model';
+import { Appointment, OpportunityEvent, Role, Task } from '../models/crm.model';
 
 export const ROLES: Record<Role, string> = {
   superadmin: 'Superadministração',
@@ -77,6 +77,18 @@ export function describe(event: OpportunityEvent): string {
       return 'Tarefa concluída';
     case 'task_undone':
       return 'Tarefa reaberta';
+    case 'appt_scheduled':
+      return 'Consulta marcada';
+    case 'appt_changed':
+      return 'Consulta remarcada';
+    case 'appt_confirmed':
+      return 'Consulta confirmada';
+    case 'appt_attended':
+      return 'Compareceu à consulta';
+    case 'appt_missed':
+      return 'Faltou à consulta';
+    case 'appt_canceled':
+      return 'Consulta desmarcada';
     default:
       return 'Dados alterados';
   }
@@ -105,6 +117,31 @@ export function due(iso: string, now: number): string {
       year: sameYear ? undefined : 'numeric',
     });
   return `${day}, ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+export const APPOINTMENT: Record<Appointment['status'], string> = {
+  scheduled: 'Falta confirmar',
+  confirmed: 'Confirmada',
+  attended: 'Compareceu',
+  missed: 'Faltou',
+  canceled: 'Desmarcada',
+};
+
+/** "ter., 12/01". */
+export function weekday(iso: string): string {
+  return new Date(iso).toLocaleDateString('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+  });
+}
+
+/** "14:00", ou a hora em que termina quando recebe a duração. */
+export function clock(iso: string, minutes = 0): string {
+  return new Date(new Date(iso).getTime() + minutes * MINUTE).toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 const MINUTE = 60_000;

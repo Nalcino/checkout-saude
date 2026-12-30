@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { Consent } from '../../models/crm.model';
 import { BoardStore } from '../../services/board-store';
+import { CardAppointment } from '../card-appointment/card-appointment';
 import { CardChat } from '../card-chat/card-chat';
 import { CardTasks } from '../card-tasks/card-tasks';
 import { describe, money, moneyInput, parseMoney, phone } from '../../services/format';
@@ -9,7 +10,7 @@ import { Session } from '../../services/session';
 
 @Component({
   selector: 'app-opportunity-panel',
-  imports: [CardChat, CardTasks, DatePipe],
+  imports: [CardAppointment, CardChat, CardTasks, DatePipe],
   templateUrl: './opportunity-panel.html',
   styleUrls: ['../panel.css', './opportunity-panel.css'],
 })
@@ -19,6 +20,7 @@ export class OpportunityPanel {
   protected readonly describe = describe;
   protected readonly money = money;
   protected readonly phone = phone;
+  protected readonly booked = computed(() => !!this.card().appointment_at);
 
   protected readonly card = computed(() => this.store.selected()!.opportunity);
   /** Memorizado: recarregar o mesmo card não pode apagar o que está sendo preenchido. */

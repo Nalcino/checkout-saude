@@ -1,0 +1,142 @@
+<h3>Consulta</h3>
+@if (upcoming(); as next) {
+  <div class="visit" [class.late]="started()">
+    <b>{{ weekday(next.starts_at) }}, {{ clock(next.starts_at) }}</b>
+    <span>{{ next.professional_name }}, {{ next.minutes }} min</span>
+    <span>{{ started() ? 'Falta registrar: a pessoa foi?' : names[next.status] }}</span>
+  </div>
+  @if (editable() && !draft()) {
+    @if (started()) {
+      <div class="actions">
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="store.busy()"
+          (click)="store.setAppointment(card(), next, 'attended')"
+        >
+          Compareceu
+        </button>
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="store.busy()"
+          (click)="store.setAppointment(card(), next, 'missed')"
+        >
+          Faltou
+        </button>
+      </div>
+    } @else if (canceling()) {
+      <p>O horário fica livre para outra pessoa.</p>
+      <div class="actions">
+        <button
+          class="primary danger"
+          type="button"
+          [disabled]="store.busy()"
+          (click)="cancel(next)"
+        >
+          Cancelar consulta
+        </button>
+        <button class="secondary" type="button" (click)="canceling.set(false)">Voltar</button>
+      </div>
+    } @else {
+      @if (next.status === 'scheduled') {
+        <button
+          class="secondary"
+          type="button"
+          [disabled]="store.busy()"
+          (click)="store.setAppointment(card(), next, 'confirmed')"
+        >
+          A pessoa confirmou
+        </button>
+      }
+      <div class="actions">
+        <button class="secondary" type="button" (click)="start(next)">Mudar horário</button>
+        <button class="secondary danger" type="button" (click)="canceling.set(true)">
+          Desmarcar
+        </button>
+      </div>
+    }
+  }
+} @else if (!draft()) {
+  <p class="none">Nenhuma consulta marcada.</p>
+  @if (editable()) {
+    <button class="secondary" type="button" (click)="start(null)">Marcar consulta</button>
+  }
+}
+
+@if (editable() && draft(); as form) {
+  @if (professionals()?.length === 0) {
+    <p class="none">
+      Nenhum profissional cadastrado nesta clínica. A gestão cadastra na página Agenda.
+    </p>
+    <button class="secondary" type="button" (click)="draft.set(null)">Voltar</button>
+  } @else {
+    <form (submit)="save($event, who.value, when.value, length.value)">
+      <label class="field">
+        Profissional
+        <select #who [disabled]="!professionals()" (change)="look(who.value, when.value)">
+          <option value="" [selected]="!form.professional">
+            {{ professionals() ? 'Escolha' : 'Carregando…' }}
+          </option>
+          @for (option of professionals(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === form.professional">
+              {{ option.name }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Dia e hora
+        <input
+          #when
+          type="datetime-local"
+          [value]="form.when"
+          (change)="look(who.value, when.value)"
+        />
+      </label>
+      @if (busy().length) {
+        <p class="none">
+          Ocupado neste dia:
+          @for (item of busy(); track $index) {
+            {{ item.whole ? 'o dia todo' : clock(item.from) + ' às ' + clock(item.to)
+            }}{{ $last ? '.' : ', ' }}
+          }
+        </p>
+      }
+      <label class="field">
+        Duração
+        <select #length>
+          @for (option of durations(); track option) {
+            <option [value]="option" [selected]="option === form.minutes">{{ option }} min</option>
+          }
+        </select>
+      </label>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      <div class="actions">
+        <button class="primary" type="submit" [disabled]="store.busy() || !professionals()">
+          {{ form.appointment ? 'Salvar horário' : 'Marcar' }}
+        </button>
+        <button class="secondary" type="button" (click)="draft.set(null)">Voltar</button>
+      </div>
+    </form>
+  }
+}
+
+@for (item of past(); track item.id) {
+  <div class="old">
+    <span>{{ weekday(item.starts_at) }}, {{ item.professional_name }}</span>
+    <b>{{ names[item.status] }}</b>
+    @if (editable()) {
+      @let other = item.status === 'missed' ? 'attended' : 'missed';
+      <button
+        type="button"
+        [disabled]="store.busy()"
+        (click)="store.setAppointment(card(), item, other)"
+      >
+        Corrigir para “{{ names[other] }}”
+      </button>
+    }
+  </div>
+}

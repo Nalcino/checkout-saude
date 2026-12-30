@@ -79,6 +79,23 @@
                 />
                 É venda
               </label>
+              <select
+                #visit
+                [attr.aria-label]="'Consulta que traz o card para ' + label"
+                [disabled]="action.busy() || (index === 0 && !row.appointment)"
+                (change)="follow(row.key, visit.value)"
+              >
+                <option value="" [selected]="!row.appointment">Fora da agenda</option>
+                <option value="scheduled" [selected]="row.appointment === 'scheduled'">
+                  Consulta marcada
+                </option>
+                <option value="confirmed" [selected]="row.appointment === 'confirmed'">
+                  Consulta confirmada
+                </option>
+                <option value="attended" [selected]="row.appointment === 'attended'">
+                  Compareceu
+                </option>
+              </select>
               <button
                 class="remove"
                 type="button"
@@ -102,7 +119,8 @@
 
         <p class="hint">
           Os leads entram na primeira etapa. Chegar a uma etapa marcada como venda fecha a
-          oportunidade como ganha.
+          oportunidade como ganha. Nas etapas ligadas à agenda, o card chega sozinho quando a
+          consulta é marcada, confirmada ou a pessoa comparece.
         </p>
         @if (!hasWon()) {
           <p class="note">

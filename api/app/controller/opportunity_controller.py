@@ -3,8 +3,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.controller.deps import ActiveTenant, Commercial, CurrentUser, Db, Staff, Tenant
+from app.controller.deps import (
+    ActiveTenant,
+    Commercial,
+    CurrentUser,
+    Db,
+    GoogleAgenda,
+    Staff,
+    Tenant,
+)
 from app.controller.schemas import (
+    AgendaOut,
     EventOut,
     LoseIn,
     MoveIn,
@@ -64,11 +73,12 @@ def create_opportunity(
 def get_opportunity(
     organization: Tenant, opportunity_id: uuid.UUID, _user: CurrentUser, db: Db
 ) -> OpportunityDetailOut:
-    card, history, tasks = OpportunityService(db, organization).view(opportunity_id)
+    card, history, tasks, appointments = OpportunityService(db, organization).view(opportunity_id)
     return OpportunityDetailOut(
         opportunity=OpportunityOut.of(card),
         history=[EventOut.model_validate(e) for e in history],
         tasks=[TaskOut.model_validate(t) for t in tasks],
+        appointments=[AgendaOut.of(a) for a in appointments],
         has_messages=MessageRepository(db, organization).any(card.opportunity.contact_id),
     )
 
@@ -95,10 +105,17 @@ def move_opportunity(
 
 @router.post("/opportunities/{opportunity_id}/lose")
 def lose_opportunity(
-    organization: ActiveTenant, opportunity_id: uuid.UUID, body: LoseIn, user: Commercial, db: Db
+    organization: ActiveTenant,
+    opportunity_id: uuid.UUID,
+    body: LoseIn,
+    user: Commercial,
+    db: Db,
+    google: GoogleAgenda,
 ) -> OpportunityOut:
     service = OpportunityService(db, organization)
-    return OpportunityOut.of(service.lose(user, opportunity_id, body.loss_reason_id))
+    lost = OpportunityOut.of(service.lose(user, opportunity_id, body.loss_reason_id))
+    google.push()  # a perda desmarca a consulta
+    return lost
 
 
 @router.post("/opportunities/{opportunity_id}/reopen")
