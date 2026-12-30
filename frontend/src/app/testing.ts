@@ -1,7 +1,14 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { Column, Opportunity, PendingTask, Role, User } from './models/crm.model';
 import { Session, apiInterceptor } from './services/session';
 
@@ -42,6 +49,7 @@ export const pending = (changes: Partial<PendingTask> = {}): PendingTask => ({
   title: 'Ligar',
   due_at: new Date(Date.now() - 60_000).toISOString(),
   done_at: null,
+  sla_minutes: null,
   contact_id: 'c1',
   contact_name: 'José Lima',
   owner_name: 'Bruna',
@@ -63,10 +71,26 @@ export const failure = (message: string, field: string | null = null) => ({
 /** Espera as promessas encadeadas entre uma resposta e a próxima requisição. */
 export const settle = () => new Promise((done) => setTimeout(done));
 
+/** O sinal do WhatsApp aparece em várias páginas: responde sozinho, sem entrar em cada teste. */
+export const whatsapp = { up: true as boolean | null, fails: false, asked: [] as string[] };
+const answerWhatsApp: HttpInterceptorFn = (request, next) => {
+  if (!request.url.endsWith('/whatsapp/state')) return next(request);
+  whatsapp.asked.push(request.url);
+  return whatsapp.fails
+    ? throwError(() => new HttpErrorResponse({ status: 503 }))
+    : of(new HttpResponse({ status: 200, body: { up: whatsapp.up } }));
+};
+
+/** O jsdom ainda não abre janelas. */
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+
 export function setUp(role: Role | null = 'operator', providers: unknown[] = []) {
+  Object.assign(whatsapp, { up: true, fails: false, asked: [] });
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(withInterceptors([apiInterceptor])),
+      provideHttpClient(withInterceptors([apiInterceptor, answerWhatsApp])),
       provideHttpClientTesting(),
       provideRouter([{ path: '**', children: [] }]),
       ...(providers as []),

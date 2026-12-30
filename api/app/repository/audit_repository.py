@@ -1,5 +1,7 @@
 import uuid
+from datetime import datetime
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.model import AuditLog
@@ -18,3 +20,18 @@ class AuditRepository:
         detail: str | None = None,
     ) -> None:
         self.db.add(AuditLog(action=action, actor_id=actor_id, target_id=target_id, detail=detail))
+
+    def count(
+        self,
+        action: str,
+        target_id: uuid.UUID,
+        since: datetime,
+        *,
+        actor_id: uuid.UUID | None = None,
+    ) -> int:
+        query = select(func.count(AuditLog.id)).where(
+            AuditLog.action == action, AuditLog.target_id == target_id, AuditLog.at >= since
+        )
+        if actor_id:
+            query = query.where(AuditLog.actor_id == actor_id)
+        return self.db.scalar(query) or 0

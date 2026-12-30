@@ -64,9 +64,9 @@ class UserRepository:
 
     # Tentativas de login
 
-    def lock_login(self, email_hash: str) -> None:
-        """Enfileira tentativas simultâneas no mesmo e-mail, para não furarem o limite."""
-        self.db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(email_hash, 0))))
+    def lock_login(self, key: str) -> None:
+        """Enfileira tentativas simultâneas no mesmo e-mail ou IP, para não furarem o limite."""
+        self.db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
 
     def count_failures(
         self, since: datetime, *, email_hash: str | None = None, ip: str | None = None
@@ -85,4 +85,5 @@ class UserRepository:
 
     def purge_expired(self, now: datetime, failures_before: datetime) -> None:
         self.db.execute(delete(AuthSession).where(AuthSession.expires_at < now))
+        self.db.execute(delete(Invite).where(Invite.expires_at < now))
         self.db.execute(delete(LoginFailure).where(LoginFailure.at < failures_before))

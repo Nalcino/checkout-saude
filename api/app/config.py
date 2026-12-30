@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # Chave dos índices de busca. Trocá-la exige recalcular os índices de todos os contatos.
     search_key: SecretStr = Field(min_length=32)
 
+    # Vazias, o WhatsApp fica desligado.
+    evolution_url: str = ""
+    evolution_key: SecretStr = SecretStr("")
+    # Onde a Evolution entrega as mensagens recebidas, por dentro da rede.
+    whatsapp_events_url: str = "http://api:8000/whatsapp/events"
+
     session_idle_minutes: int = 60
     session_max_hours: int = 12
     invite_hours: int = 72
@@ -35,6 +41,10 @@ class Settings(BaseSettings):
     def cookie_name(self) -> str:
         # O prefixo __Host- faz o navegador exigir Secure, Path=/ e nenhum Domain.
         return "__Host-session" if self.is_production else "session"
+
+    @property
+    def whatsapp_enabled(self) -> bool:
+        return bool(self.evolution_url and self.evolution_key.get_secret_value())
 
     def key_list(self) -> list[str]:
         return [k.strip() for k in self.encryption_keys.get_secret_value().split(",") if k.strip()]
@@ -53,6 +63,8 @@ class Settings(BaseSettings):
         dev_search_key = self.search_key.get_secret_value() == DEV_SEARCH_KEY
         if self.is_production and (DEV_ENCRYPTION_KEY in keys or dev_search_key):
             raise ValueError("A chave de desenvolvimento não pode ser usada em produção")
+        if self.whatsapp_enabled and len(self.evolution_key.get_secret_value()) < 32:
+            raise ValueError("EVOLUTION_KEY precisa de pelo menos 32 caracteres")
         return self
 
 

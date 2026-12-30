@@ -2,15 +2,16 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { Consent } from '../../models/crm.model';
 import { BoardStore } from '../../services/board-store';
+import { CardChat } from '../card-chat/card-chat';
 import { CardTasks } from '../card-tasks/card-tasks';
 import { describe, money, moneyInput, parseMoney, phone } from '../../services/format';
 import { Session } from '../../services/session';
 
 @Component({
   selector: 'app-opportunity-panel',
-  imports: [CardTasks, DatePipe],
+  imports: [CardChat, CardTasks, DatePipe],
   templateUrl: './opportunity-panel.html',
-  styleUrl: '../panel.css',
+  styleUrls: ['../panel.css', './opportunity-panel.css'],
 })
 export class OpportunityPanel {
   protected readonly store = inject(BoardStore);

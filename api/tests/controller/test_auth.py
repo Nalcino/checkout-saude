@@ -1,3 +1,5 @@
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -5,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text, update
 
+from app import security
 from app.config import get_settings
 from app.model import AuthSession, Role
 from app.service.user_service import UserService
@@ -43,6 +46,43 @@ def test_parallel_attempts_do_not_bypass_the_limit(client, make_user):
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(lambda _: attempt(client, "ana@exemplo.com").status_code, range(12)))
     assert sorted(codes) == [401] * 5 + [429] * 7
+
+
+def test_a_burst_with_many_emails_does_not_bypass_the_limit_per_ip(client):
+    with ThreadPoolExecutor(20) as pool:
+        codes = list(
+            pool.map(lambda i: attempt(client, f"u{i}@exemplo.com").status_code, range(45))
+        )
+    assert sorted(codes) == [401] * 30 + [429] * 15
+
+
+def test_a_login_burst_does_not_exhaust_the_memory(monkeypatch):
+    running, peak = 0, 0
+    lock = threading.Lock()
+
+    class Slow:
+        def verify(self, *_):
+            nonlocal running, peak
+            with lock:
+                running += 1
+                peak = max(peak, running)
+            time.sleep(0.01)
+            with lock:
+                running -= 1
+
+    monkeypatch.setattr(security, "_hasher", Slow())
+    with ThreadPoolExecutor(20) as pool:
+        list(pool.map(lambda _: security.verify_password("x", "y"), range(40)))
+    assert peak == 3
+
+
+def test_login_erases_expired_invites(client, db, make_user):
+    make_user("ana@exemplo.com", Role.MANAGER)
+    UserService(db, get_settings()).create_first_superadmin(name="Bia", email="bia@exemplo.com")
+    db.execute(text("UPDATE invites SET expires_at = now() - interval '1 minute'"))
+    db.commit()
+    attempt(client, "ana@exemplo.com", PASSWORD)
+    assert db.scalar(text("SELECT count(*) FROM invites")) == 0
 
 
 def test_logout_revokes_the_session_on_the_server(world, app):

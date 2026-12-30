@@ -54,6 +54,36 @@ class LeadSourceService:
         self.sources.set_owners(source.id, set(owner_ids))
         return self._save(actor, source, "lead_source.created"), token
 
+    def prepare_whatsapp(
+        self, *, name: str, pipeline_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
+    ) -> tuple[LeadSource, str]:
+        """Cria o número da clínica ou reaproveita o que já existiu, com um código novo.
+
+        Sem commit: quem chama ainda precisa criar a conexão.
+        """
+        self._check_pipeline(pipeline_id)
+        check_owners(self.opportunities, owner_ids)
+        token = security.new_token()
+        source = self.sources.whatsapp(lock=True)
+        if not source:
+            source = LeadSource(
+                id=uuid.uuid4(),
+                organization_id=self.organization_id,
+                name=name,
+                window_count=0,
+                whatsapp=True,
+            )
+        source.pipeline_id, source.active = pipeline_id, True
+        source.token_hash = security.digest(token)
+        self.db.add(source)
+        try:
+            self.db.flush()
+        except IntegrityError as error:
+            self.db.rollback()
+            raise ConflictError(f"Já existe uma integração chamada {name}") from error
+        self.sources.set_owners(source.id, set(owner_ids))
+        return source, token
+
     def set_owners(
         self, actor: User, source_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
     ) -> LeadSource:
@@ -64,7 +94,7 @@ class LeadSourceService:
         return self._save(actor, source, "lead_source.owners_set")
 
     def set_active(self, actor: User, source_id: uuid.UUID, active: bool) -> LeadSource:
-        source = self._get(source_id)
+        source = self._get(source_id, by_code=True)
         if active:
             self._check_pipeline(source.pipeline_id)
         source.active = active
@@ -73,15 +103,16 @@ class LeadSourceService:
 
     def renew_token(self, actor: User, source_id: uuid.UUID) -> str:
         """O código anterior deixa de valer na hora."""
-        source = self._get(source_id)
+        source = self._get(source_id, by_code=True)
         token = security.new_token()
         source.token_hash = security.digest(token)
         self._save(actor, source, "lead_source.token_renewed")
         return token
 
-    def _get(self, source_id: uuid.UUID) -> LeadSource:
+    def _get(self, source_id: uuid.UUID, *, by_code: bool = False) -> LeadSource:
+        """by_code deixa o WhatsApp de fora: só a conexão dele troca o código ou o desliga."""
         source = self.sources.get_locked(source_id)
-        if not source:
+        if not source or (by_code and source.whatsapp):
             raise NotFoundError("Integração não encontrada")
         return source
 
@@ -107,13 +138,16 @@ def check_owners(
     return operators
 
 
-def authenticate(db: Session, token: str | None) -> LeadSource:
-    """Descobre a integração pelo código e passa a enxergar só a clínica dela."""
+def authenticate(db: Session, token: str | None, *, whatsapp: bool = False) -> LeadSource:
+    """Descobre a integração pelo código e passa a enxergar só a clínica dela.
+
+    O código de um formulário não serve para enviar mensagens, nem o contrário.
+    """
     if token:
         token_hash = security.digest(token)
         set_integration(db, token_hash)
         source = by_token(db, token_hash)
-        if source and source.active:
+        if source and source.active and source.whatsapp == whatsapp:
             set_integration(db, token_hash, source.organization_id)
             if OrganizationRepository(db).get_visible(source.organization_id):
                 return source

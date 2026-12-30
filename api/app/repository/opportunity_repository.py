@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, func, select, tuple_
+from sqlalchemy import Select, and_, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from app.model import (
@@ -16,6 +16,7 @@ from app.model import (
     Task,
     User,
 )
+from app.model.task import REPLY_SLA
 
 BOARD_STATUSES = (OpportunityStatus.OPEN, OpportunityStatus.WON)
 
@@ -52,10 +53,12 @@ class OpportunityRepository:
         self.organization_id = organization_id
 
     def _cards(self) -> Select:
+        # Quem espera resposta vem antes até de uma tarefa mais atrasada.
+        waiting = Task.created_by.is_(None) & (Task.due_at <= func.now() + REPLY_SLA)
         next_task = (
             select(Task.id)
             .where(Task.opportunity_id == Opportunity.id, Task.done_at.is_(None))
-            .order_by(Task.due_at, Task.id)
+            .order_by(waiting.desc(), Task.due_at, Task.id)
             .limit(1)
             .correlate(Opportunity)
             .scalar_subquery()
@@ -146,6 +149,23 @@ class OpportunityRepository:
             Opportunity.status == OpportunityStatus.OPEN,
         )
         return self.db.scalar(query.order_by(Opportunity.created_at.desc()).limit(1))
+
+    def in_progress(self, contact_id: uuid.UUID, won_since: datetime) -> Opportunity | None:
+        """A que recebe uma mensagem nova: a aberta mais recente ou uma ganha há pouco."""
+        query = select(Opportunity).where(
+            Opportunity.organization_id == self.organization_id,
+            Opportunity.contact_id == contact_id,
+            or_(
+                Opportunity.status == OpportunityStatus.OPEN,
+                and_(
+                    Opportunity.status == OpportunityStatus.WON, Opportunity.closed_at >= won_since
+                ),
+            ),
+        )
+        still_open = Opportunity.status == OpportunityStatus.OPEN
+        return self.db.scalar(
+            query.order_by(still_open.desc(), Opportunity.created_at.desc()).limit(1)
+        )
 
     def was_recorded(self, request_id: uuid.UUID) -> bool:
         query = select(OpportunityEvent.id).where(

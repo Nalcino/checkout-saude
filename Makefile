@@ -1,10 +1,23 @@
-.PHONY: help up down logs db web test test-api test-web lint lint-api lint-web fix audit audit-api audit-web admin
+.PHONY: help up whatsapp whatsapp-key down logs db web test test-api test-web lint lint-api lint-web fix audit audit-api audit-web admin
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 up: ## Constrói e sobe tudo; a tela fica em http://localhost:4200
 	docker compose up -d --build --wait frontend
+
+whatsapp: ## Sobe tudo com a Evolution API, para conectar um número de teste
+	@grep -qs '^EVOLUTION_KEY=.' .env || $(MAKE) --no-print-directory .new-key
+	docker compose up -d --build --wait frontend evolution
+
+whatsapp-key: .new-key ## Troca a chave da Evolution. Obrigatório logo depois de ativar a licença
+	docker compose up -d --wait evolution api
+
+# O .env fica fora do Git. O perfil faz make down e make logs incluírem a Evolution.
+.PHONY: .new-key
+.new-key:
+	@umask 077; { grep -vs -e '^EVOLUTION_KEY=' -e '^COMPOSE_PROFILES=' .env; \
+	  echo "COMPOSE_PROFILES=whatsapp"; echo "EVOLUTION_KEY=$$(openssl rand -hex 32)"; } > .env.new; mv .env.new .env
 
 down: ## Derruba o ambiente (os dados continuam no volume)
 	docker compose down

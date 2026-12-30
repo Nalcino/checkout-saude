@@ -1,0 +1,45 @@
+/* Dados e tarefas de um lado, conversa e histórico do outro. */
+aside {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 22px 32px;
+  height: auto;
+  padding: 0 28px 28px;
+  border: 0;
+}
+
+aside > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  grid-column: 1 / -1;
+  margin: 0 -28px;
+  padding: 22px 28px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.facts,
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.talk > :first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 760px) {
+  aside {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 20px 20px;
+  }
+
+  aside > header {
+    margin: 0 -20px;
+    padding: 16px 20px;
+  }
+}

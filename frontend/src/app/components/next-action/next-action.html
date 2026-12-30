@@ -1,0 +1,8 @@
+@let u = urgency();
+<div [class]="u.level">
+  <b>{{ task().title }}</b>
+  <span>{{ u.text }}</span>
+  @if (u.spent !== null) {
+    <i aria-hidden="true"><i [style.width.%]="u.spent"></i></i>
+  }
+</div>

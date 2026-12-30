@@ -76,22 +76,6 @@ article button {
   font-size: 14px;
 }
 
-.next {
-  color: var(--link);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.next span {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.late {
-  color: var(--danger);
-}
-
 .none {
   color: var(--muted);
   font-size: 13px;

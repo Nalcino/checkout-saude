@@ -20,12 +20,7 @@
       <button type="button">{{ card.contact_name }}</button>
       <p class="title">{{ card.title }}</p>
       @if (card.next_task; as task) {
-        <p class="next" [class.late]="isLate(task.due_at, now())">
-          {{ task.title }}
-          <span
-            >{{ isLate(task.due_at, now()) ? 'Atrasada: ' : '' }}{{ due(task.due_at, now()) }}</span
-          >
-        </p>
+        <app-next-action [task]="task" [now]="now()" />
       } @else if (card.status === 'open') {
         <p class="none">Sem próxima ação</p>
       }

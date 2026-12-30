@@ -20,6 +20,7 @@
 <main>
   <header>
     <h1>Entrada de leads</h1>
+    <app-whatsapp-status #whatsapp [organizationId]="organizationId()" />
   </header>
 
   <div class="work">
@@ -31,6 +32,14 @@
           <!-- Recomeça do zero ao trocar de clínica. -->
           @for (id of [organizationId()]; track id) {
             <app-import-sheet
+              [organizationId]="id"
+              [pipelines]="activePipelines()"
+              [operators]="operators()"
+            />
+            <app-whatsapp-connection
+              aria-labelledby="whatsapp"
+              role="region"
+              (changed)="whatsapp.load()"
               [organizationId]="id"
               [pipelines]="activePipelines()"
               [operators]="operators()"

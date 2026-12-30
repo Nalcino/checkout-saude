@@ -110,7 +110,9 @@ Authorization: Bearer CÓDIGO
 |---|---|
 | Gestor assumir a conta de um superadministrador | Cada perfil só alcança os que pode gerenciar; o restante responde `404`. |
 | Vazamento do banco | Senhas em Argon2id e tokens só como hash. Nome, telefone, e-mail, título da oportunidade, tarefas e anotações são cifrados pela aplicação. |
-| Adivinhar senhas | Bloqueio por 15 minutos: 5 erros por e-mail e IP, 30 por IP, 50 por e-mail. Resposta igual para e-mail inexistente. |
+| Adivinhar senhas | Bloqueio por 15 minutos: 5 erros por e-mail e IP, 30 por IP, 50 por e-mail. Resposta igual para e-mail inexistente. Mínimo de 12 caracteres, sem as combinações mais comuns. |
+| Alguém ler ou enviar mensagens pelo WhatsApp da clínica | Evolution em rede separada, com chave própria. Conversas cifradas e fora do alcance de outras clínicas. Detalhes em [whatsapp.md](whatsapp.md). |
+| Derrubar a API com uma rajada de logins | Cada IP é atendido uma tentativa por vez, e só 3 senhas são calculadas ao mesmo tempo. Cada cálculo ocupa 64 MB. |
 | Roubo de sessão | Cookie `HttpOnly`, `Secure` e `SameSite=Strict`. Expira com 1 h sem uso ou 12 h no total. |
 | Ação forjada por outro site (CSRF) | Cabeçalho obrigatório que outro site não consegue enviar, além do `SameSite`. |
 | Script malicioso na tela (XSS) | O Angular trata textos como texto, a CSP só aceita script do próprio site, e a sessão fica fora do alcance do JavaScript. |
@@ -128,6 +130,12 @@ Authorization: Bearer CÓDIGO
 - [ ] Cópia automática do backup e da chave de cifragem fora do servidor
 - [ ] Autorização de contato, prazo de retenção e exclusão a pedido (LGPD), validados por advogado
 - [ ] Alertas de erro e de falhas de login
+- [ ] Comando para trocar a chave de cifragem e cifrar de novo o que já existe
+- [ ] Exportar e apagar os dados de uma pessoa, a pedido dela
+- [ ] Dados da clínica no cadastro: CNPJ, responsável, contato para assuntos de privacidade e contrato
+- [ ] Tela para a gestão consultar a auditoria, que hoje só existe no banco
+
+O nome e o e-mail de quem usa o sistema e o nome das clínicas ficam legíveis no banco, porque servem para o login e a ordenação. Os dados dos contatos são cifrados.
 
 ## Indicadores
 

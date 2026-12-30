@@ -18,7 +18,26 @@ describe('BoardStore', () => {
     await loading;
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  const useClock = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  const detail = (changes = {}) => ({
+    opportunity: card(),
+    history: [],
+    tasks: [],
+    has_messages: false,
+    ...changes,
+  });
+
+  async function openCard() {
+    const opening = store.open(card());
+    http.expectOne('/api/organizations/a/opportunities/o1').flush(detail());
+    http.expectOne('/api/organizations/a/contacts/c1').flush({ id: 'c1' });
+    await opening;
+  }
 
   it.each([
     ['operator', 'me', true],
@@ -166,5 +185,85 @@ describe('BoardStore', () => {
   it('não cria em clínica desativada', async () => {
     await start([], 'manager', false);
     expect(store.canCreate()).toBe(false);
+  });
+
+  it('traz sozinho o card novo e atualiza o que está aberto, sem consultar o contato', async () => {
+    useClock();
+    await start();
+    await openCard();
+    store.status.set('Tarefa criada.');
+    vi.advanceTimersByTime(15_000);
+    http
+      .expectOne('/api/organizations/a/opportunities/o1')
+      .flush(detail({ tasks: [pending()], has_messages: true }));
+    await serveRefresh(http, [card(), card({ id: 'o2', contact_name: 'Renata' })], [pending()]);
+    expect(store.view()[0].cards.map((c) => c.id)).toEqual(['o1', 'o2']);
+    expect(store.dueCount()).toBe(1);
+    expect(store.selected()?.has_messages).toBe(true);
+    expect(store.status()).toBe('Tarefa criada.');
+    expect(store.loading()).toBe(false);
+  });
+
+  it('não reabre o card fechado enquanto a atualização chegava', async () => {
+    useClock();
+    await start();
+    await openCard();
+    vi.advanceTimersByTime(15_000);
+    store.close();
+    http.expectOne('/api/organizations/a/opportunities/o1').flush(detail());
+    await serveRefresh(http, [card()]);
+    expect(store.selected()).toBeNull();
+  });
+
+  it('não desfaz na tela uma ação feita durante a atualização', async () => {
+    useClock();
+    await start();
+    vi.advanceTimersByTime(15_000);
+    const old = http.match(() => true);
+    expect(old.length).toBe(3);
+    const moving = store.move(card(), 's2');
+    vi.advanceTimersByTime(15_000); // durante uma ação, não consulta
+    http.expectOne('/api/organizations/a/opportunities/o1/move').flush(card({ stage_id: 's2' }));
+    await serveRefresh(http, [card({ stage_id: 's2' })]);
+    await moving;
+    old[0].flush(board(card()));
+    old[1].flush([]);
+    old[2].flush([]);
+    await settle();
+    expect(store.view()[1].count).toBe(1);
+  });
+
+  it('avisa quando não consegue atualizar e retira o aviso ao conseguir', async () => {
+    useClock();
+    await start();
+    vi.advanceTimersByTime(15_000);
+    http.match(() => true).forEach((r) => r.error(new ProgressEvent('error')));
+    await settle();
+    expect(store.error()).toContain('pode estar desatualizado');
+    expect(store.view()[0].count).toBe(1);
+    vi.advanceTimersByTime(15_000);
+    await serveRefresh(http, [card()]);
+    expect(store.error()).toBe('');
+  });
+
+  it('preserva o erro de uma ação ao atualizar', async () => {
+    useClock();
+    await start();
+    store.error.set('Outra pessoa já moveu');
+    vi.advanceTimersByTime(15_000);
+    await serveRefresh(http, [card()]);
+    expect(store.error()).toBe('Outra pessoa já moveu');
+  });
+
+  it('para sem uso e volta no primeiro toque ou ao voltar para a aba', async () => {
+    useClock();
+    await start();
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    vi.advanceTimersByTime(15_000);
+    http.expectNone(() => true);
+    document.dispatchEvent(new Event('pointerdown'));
+    await serveRefresh(http, [card()]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await serveRefresh(http, [card()]);
   });
 });

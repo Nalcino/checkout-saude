@@ -62,6 +62,10 @@ check "o cookie só trafega em HTTPS" "__Host-session HttpOnly Secure" \
 
 check "rajadas são contidas" 429 "$(request $TUNNEL "${status[@]}" -Z --parallel-max 50 -H 'CF-Connecting-IP: 203.0.113.8' \
   -w '%{http_code}\n' "$SITE/api/health?[1-300]" -o /dev/null | grep -o 429 | sort -u)"
+# O curl repete a mesma chamada: é a mesma conta, a partir de um IP só.
+codes=$(request $TUNNEL "${status[@]}" -Z --parallel-max 60 -H 'CF-Connecting-IP: 203.0.113.10' \
+  -w '%{http_code}\n' -d '{"email":"d@example.com","password":"errada"}' "$SITE/api/auth/login?[1-60]" | sort -u | xargs)
+check "uma rajada de logins não derruba a API" "401 429" "$codes"
 check "sem afetar os outros" 200 "$(request $TUNNEL "${status[@]}" -H 'CF-Connecting-IP: 203.0.113.9' $SITE/api/health)"
 
 docker compose exec -T backup sh /backup.sh once

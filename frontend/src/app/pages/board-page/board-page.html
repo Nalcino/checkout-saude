@@ -17,6 +17,7 @@
   <header>
     @if (showingTasks()) {
       <h1>{{ store.onlyMine() ? 'Minhas tarefas' : 'Tarefas' }}</h1>
+      <app-whatsapp-status [organizationId]="store.organizationId()" />
     } @else {
       <h1>
         @if (store.pipelines().length) {
@@ -31,29 +32,32 @@
           Funil
         }
       </h1>
-      <input
-        #search
-        type="search"
-        aria-label="Buscar no quadro"
-        placeholder="Buscar no quadro"
-        autocomplete="off"
-        [value]="store.query()"
-        (input)="store.query.set(search.value)"
-      />
-      <div class="filters" role="group" aria-label="Filtrar">
-        @for (option of filters; track option) {
-          <button
-            type="button"
-            [attr.aria-pressed]="store.filter() === option"
-            (click)="store.filter.set(option)"
-          >
-            {{ option }}
-          </button>
+      <app-whatsapp-status [organizationId]="store.organizationId()" />
+      <div class="tools">
+        <input
+          #search
+          type="search"
+          aria-label="Buscar no quadro"
+          placeholder="Buscar no quadro"
+          autocomplete="off"
+          [value]="store.query()"
+          (input)="store.query.set(search.value)"
+        />
+        <div class="filters" role="group" aria-label="Filtrar">
+          @for (option of filters; track option) {
+            <button
+              type="button"
+              [attr.aria-pressed]="store.filter() === option"
+              (click)="store.filter.set(option)"
+            >
+              {{ option }}
+            </button>
+          }
+        </div>
+        @if (store.canCreate()) {
+          <button class="primary" type="button" (click)="startCreating()">Nova oportunidade</button>
         }
       </div>
-      @if (store.canCreate()) {
-        <button class="primary" type="button" (click)="startCreating()">Nova oportunidade</button>
-      }
     }
   </header>
 
@@ -87,17 +91,38 @@
         </p>
       }
     </div>
-    @if (creating()) {
-      <app-new-opportunity class="panel" (closed)="creating.set(false)" />
-    } @else if (store.selected()) {
-      <app-opportunity-panel class="panel" />
-    }
   </div>
 
-  <footer>
-    @if (store.error()) {
-      <p class="error" role="alert">{{ store.error() }}</p>
-    }
-    <p role="status">{{ store.status() }}</p>
-  </footer>
+  @if (showingPanel()) {
+    <dialog
+      #box
+      [class.small]="creating()"
+      tabindex="-1"
+      [attr.aria-label]="creating() ? 'Nova oportunidade' : 'Oportunidade aberta'"
+      (input)="typed = true"
+      (mousedown)="press($event)"
+      (click)="release($event)"
+      (cancel)="$event.preventDefault(); dismiss()"
+      (close)="closePanel()"
+    >
+      @if (creating()) {
+        <app-new-opportunity (closed)="creating.set(false)" />
+      } @else {
+        <app-opportunity-panel />
+      }
+      @if (store.error() || store.status()) {
+        <div class="messages"><ng-container [ngTemplateOutlet]="messages" /></div>
+      }
+    </dialog>
+  } @else {
+    <footer><ng-container [ngTemplateOutlet]="messages" /></footer>
+  }
 </main>
+
+<!-- Com o card aberto, o rodapé fica atrás dele: os avisos aparecem dentro. -->
+<ng-template #messages>
+  @if (store.error()) {
+    <p class="error" role="alert">{{ store.error() }}</p>
+  }
+  <p role="status">{{ store.status() }}</p>
+</ng-template>

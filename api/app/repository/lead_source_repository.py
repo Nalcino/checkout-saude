@@ -13,7 +13,15 @@ class LeadSourceRepository:
         self._mine = select(LeadSource).where(LeadSource.organization_id == organization_id)
 
     def list(self) -> "list[LeadSource]":
-        return [*self.db.scalars(self._mine.order_by(LeadSource.name, LeadSource.id))]
+        """As que enviam leads por código. O WhatsApp tem a própria tela."""
+        query = self._mine.where(LeadSource.whatsapp.is_(False))
+        return [*self.db.scalars(query.order_by(LeadSource.name, LeadSource.id))]
+
+    def whatsapp(self, *, lock: bool = False) -> LeadSource | None:
+        query = self._mine.where(LeadSource.whatsapp)
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return self.db.scalar(query)
 
     def get_locked(self, source_id: uuid.UUID) -> LeadSource | None:
         query = self._mine.where(LeadSource.id == source_id).with_for_update()

@@ -71,6 +71,14 @@ time {
   font-weight: 600;
 }
 
-.late time {
+.ok {
+  color: #11683a;
+}
+
+.warn {
+  color: #7d5200;
+}
+
+.late {
   color: var(--danger);
 }

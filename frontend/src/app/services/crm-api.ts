@@ -5,12 +5,14 @@ import {
   Account,
   Column,
   Consent,
+  Conversation,
   Contact,
   Dashboard,
   ImportBatch,
   Invite,
   LeadSource,
   LossReason,
+  Message,
   NewAccount,
   NewOpportunity,
   Opportunity,
@@ -25,6 +27,7 @@ import {
   StageDraft,
   Task,
   User,
+  WhatsApp,
 } from '../models/crm.model';
 
 /** Todas as chamadas à API, uma por rota usada pela tela. */
@@ -98,6 +101,28 @@ export class CrmApi {
     this.put<LeadSource>(`/organizations/${org}/lead-sources/${id}/active`, { active });
   renewLeadToken = (org: string, id: string) =>
     this.post<{ token: string }>(`/organizations/${org}/lead-sources/${id}/token`, {});
+
+  whatsapp = (org: string) => this.get<WhatsApp>(`/organizations/${org}/whatsapp`);
+  whatsappState = (org: string) =>
+    this.get<{ up: boolean | null }>(`/organizations/${org}/whatsapp/state`);
+  connectWhatsApp = (org: string, pipeline_id: string, owner_ids: string[]) =>
+    this.put<void>(`/organizations/${org}/whatsapp`, { pipeline_id, owner_ids });
+  whatsappCode = (org: string) =>
+    this.post<{ state: WhatsApp['state']; image: string | null }>(
+      `/organizations/${org}/whatsapp/qr`,
+      {},
+    );
+  disconnectWhatsApp = (org: string) =>
+    firstValueFrom(this.http.delete<void>(`/api/organizations/${org}/whatsapp`));
+  conversation = (org: string, opportunity: string, limit: number) =>
+    this.get<Conversation>(
+      `/organizations/${org}/opportunities/${opportunity}/messages?limit=${limit}`,
+    );
+  sendMessage = (org: string, opportunity: string, request_id: string, text: string) =>
+    this.post<Message>(`/organizations/${org}/opportunities/${opportunity}/messages`, {
+      request_id,
+      text,
+    });
 
   dashboard = (org: string, pipeline: string, start: Date, end: Date) =>
     this.get<Dashboard>(

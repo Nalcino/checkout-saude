@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
@@ -30,15 +31,20 @@ class TaskRepository:
             .execution_options(populate_existing=fresh)
         )
 
-    def has_automatic(self, opportunity_id: uuid.UUID) -> bool:
-        """Já há uma tarefa pendente criada por uma integração?"""
+    def has_automatic(self, opportunity_id: uuid.UUID, until: datetime) -> bool:
+        """Já há um aviso de integração que vence até lá? O remarcado para depois não conta."""
         query = select(Task.id).where(
             Task.organization_id == self.organization_id,
             Task.opportunity_id == opportunity_id,
             Task.created_by.is_(None),
             Task.done_at.is_(None),
+            Task.due_at <= until,
         )
         return self.db.scalar(query.limit(1)) is not None
+
+    def automatic(self, opportunity_id: uuid.UUID) -> list[Task]:
+        """Avisos pendentes criados por uma integração."""
+        return [t for t in self.of_opportunity(opportunity_id) if not t.created_by]
 
     def of_opportunity(self, opportunity_id: uuid.UUID) -> list[Task]:
         """As pendentes. As concluídas aparecem no histórico."""

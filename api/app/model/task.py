@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import (
     CheckConstraint,
@@ -14,6 +14,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.model.base import Base, EncryptedText
 
+# Tempo para responder quem procurou a clínica.
+REPLY_SLA = timedelta(minutes=20)
+
 
 class Task(Base):
     """Próxima ação de uma oportunidade. O responsável é sempre o da oportunidade."""
@@ -26,7 +29,7 @@ class Task(Base):
             ["opportunities.organization_id", "opportunities.id"],
             name="fk_tasks_opportunity",
         ),
-        CheckConstraint("(done_at IS NULL) = (done_by IS NULL)", name="ck_tasks_done"),
+        CheckConstraint("done_at IS NOT NULL OR done_by IS NULL", name="ck_tasks_done"),
         Index("ix_tasks_opportunity", "opportunity_id", "due_at", "id"),
         Index(
             "ix_tasks_pending",
@@ -48,4 +51,9 @@ class Task(Base):
     # Vazio nas tarefas criadas por uma integração.
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Vazio também na concluída por uma resposta pelo celular da clínica.
     done_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+    @property
+    def sla_minutes(self) -> int | None:
+        return None if self.created_by else int(REPLY_SLA.total_seconds() // 60)

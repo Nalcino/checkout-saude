@@ -17,7 +17,8 @@ from pydantic import (
     model_validator,
 )
 
-from app.model import Consent, OpportunityStatus, Role
+from app.gateway.evolution import ConnectionState
+from app.model import Consent, Direction, MessageKind, MessageStatus, OpportunityStatus, Role
 from app.repository.opportunity_repository import Card
 from app.repository.task_repository import PendingTask
 from app.service.intake_service import Lead, Outcome
@@ -260,6 +261,9 @@ class TaskOut(Output):
     title: str
     due_at: datetime
     done_at: datetime | None
+    sla_minutes: int | None = Field(
+        description="Prazo de resposta, contado até due_at. Vazio nas tarefas criadas por alguém"
+    )
 
 
 class PendingTaskOut(TaskOut):
@@ -326,7 +330,7 @@ class OpportunityOut(Output):
     created_at: datetime
     stage_changed_at: datetime
     closed_at: datetime | None
-    next_task: TaskOut | None = Field(description="A pendente que vence primeiro")
+    next_task: TaskOut | None = Field(description="Quem espera resposta, ou a que vence primeiro")
 
     @classmethod
     def of(cls, card: Card) -> "OpportunityOut":
@@ -352,6 +356,7 @@ class OpportunityDetailOut(BaseModel):
     opportunity: OpportunityOut
     history: list[EventOut]
     tasks: list[TaskOut] = Field(description="Só as pendentes")
+    has_messages: bool = Field(description="Há conversa de WhatsApp com este contato")
 
 
 class ColumnOut(BaseModel):
@@ -450,6 +455,53 @@ class LeadIn(ContactIn):
             message=self.message,
             consent=answers[self.consent],
         )
+
+
+# WhatsApp
+
+
+class WhatsAppIn(Input):
+    pipeline_id: uuid.UUID = Field(description="Funil que recebe quem escreve pela primeira vez")
+    owner_ids: OwnerIds = []
+
+
+class WhatsAppOut(BaseModel):
+    state: ConnectionState
+    phone: str | None = Field(description="Número conectado, com código do país")
+    source: LeadSourceOut | None = Field(description="Vazio se a clínica nunca conectou")
+    unidentified: int = Field(
+        description="Mensagens dos últimos 7 dias sem telefone visível ou de números do exterior"
+    )
+
+
+class WhatsAppStateOut(BaseModel):
+    up: bool | None = Field(description="Número no ar. Vazio se a clínica não tem um conectado")
+
+
+class QrCodeOut(BaseModel):
+    state: ConnectionState
+    image: str | None = Field(description="PNG em data URI. Vazio enquanto é gerado")
+
+
+class MessageIn(Input):
+    request_id: uuid.UUID = Field(description="Gerado pela tela; repetir o envio não duplica")
+    text: Annotated[str, Field(max_length=4000), AfterValidator(_note)]
+
+
+class MessageOut(Output):
+    id: uuid.UUID
+    direction: Direction
+    kind: MessageKind
+    body: str | None
+    status: MessageStatus | None = Field(description="Só no que a clínica enviou")
+    at: datetime
+    sender_name: str | None = Field(default=None, description="Vazio se foi enviada pelo celular")
+
+
+class ConversationOut(BaseModel):
+    messages: list[MessageOut] = Field(description="Da mais antiga para a mais nova")
+    more: bool = Field(description="Há mensagens mais antigas que estas")
+    blocked: str | None = Field(description="Por que não se pode escrever. Vazio se pode")
 
 
 # Indicadores

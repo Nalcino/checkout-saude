@@ -1,10 +1,12 @@
 import { Component, input, output } from '@angular/core';
 import { Opportunity } from '../../models/crm.model';
 import { ColumnView } from '../../services/board-store';
-import { due, isLate, money } from '../../services/format';
+import { money } from '../../services/format';
+import { NextAction } from '../next-action/next-action';
 
 @Component({
   selector: 'app-board-column',
+  imports: [NextAction],
   templateUrl: './board-column.html',
   styleUrl: './board-column.css',
 })
@@ -17,8 +19,6 @@ export class BoardColumn {
   readonly dragged = output<Opportunity>();
   readonly dropped = output<void>();
   protected readonly money = money;
-  protected readonly due = due;
-  protected readonly isLate = isLate;
 
   protected start(event: DragEvent, card: Opportunity): void {
     // Só o id: o texto arrastado pode ser solto em outro programa.
