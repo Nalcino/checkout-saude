@@ -35,10 +35,14 @@ export interface Organization {
   active: boolean;
 }
 
+/** Situação da consulta que traz o card para a etapa. */
+export type StageAppointment = 'scheduled' | 'confirmed' | 'attended' | null;
+
 export interface Stage {
   id: string;
   name: string;
   won: boolean;
+  appointment: StageAppointment;
 }
 
 export interface Pipeline {
@@ -53,6 +57,7 @@ export interface StageDraft {
   id?: string;
   name: string;
   won: boolean;
+  appointment: StageAppointment;
 }
 
 export interface PipelineChanges {
@@ -186,6 +191,35 @@ export interface NewTask {
   due_at: string;
 }
 
+/** Quem atende na clínica. Não é uma conta. */
+export interface Professional {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Slot {
+  professional_id: string;
+  starts_at: string;
+  minutes: number;
+}
+
+export interface Appointment extends Slot {
+  id: string;
+  opportunity_id: string;
+  status: 'scheduled' | 'confirmed' | 'attended' | 'missed' | 'canceled';
+}
+
+/** Consulta com o que identifica a pessoa e o card. */
+export interface AgendaItem extends Appointment {
+  professional_name: string;
+  contact_name: string;
+  title: string;
+  pipeline_id: string;
+  owner_id: string | null;
+  owner_name: string | null;
+}
+
 export interface Opportunity {
   id: string;
   title: string;
@@ -201,6 +235,8 @@ export interface Opportunity {
   /** Planilha ou integração. Vazia quando foi cadastrada na tela. */
   source: string | null;
   next_task: Task | null;
+  /** Consulta marcada, ainda sem resultado. */
+  appointment_at: string | null;
 }
 
 export interface OpportunityEvent {
@@ -211,6 +247,8 @@ export interface OpportunityEvent {
   from_stage: string | null;
   to_stage: string | null;
   note: string | null;
+  /** Horário da consulta, nos registros da agenda. */
+  appointment_at: string | null;
 }
 
 export interface OpportunityDetail {
@@ -218,6 +256,8 @@ export interface OpportunityDetail {
   history: OpportunityEvent[];
   /** Só as pendentes, da que vence primeiro à última. */
   tasks: Task[];
+  /** Da mais recente à mais antiga, sem as desmarcadas. */
+  appointments: AgendaItem[];
   /** Já há conversa de WhatsApp com este contato. */
   has_messages: boolean;
 }
@@ -251,6 +291,8 @@ export interface Dashboard {
   first_attendance_seconds: number | null;
   sales: Sales;
   previous_sales: Sales;
+  /** Consultas com horário no período. */
+  visits: { attended: number; missed: number; unrecorded: number };
   funnel: { name: string; won: boolean; leads: number }[];
   /** Sem nome: cadastrado na tela. */
   sources: { name: string | null; leads: number; won: number; value_cents: number }[];

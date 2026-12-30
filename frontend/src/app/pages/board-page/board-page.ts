@@ -44,6 +44,8 @@ export class BoardPage implements OnInit {
   readonly clinica = input<string>();
   readonly funil = input<string>();
   readonly ver = input<string>();
+  /** Oportunidade a abrir, para quem veio da agenda. */
+  readonly card = input<string>();
 
   protected readonly store = inject(BoardStore);
   private readonly session = inject(Session);
@@ -88,8 +90,10 @@ export class BoardPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    const card = this.card();
     await this.store.start(this.clinica(), this.funil());
     this.remember();
+    if (card) await this.store.openById(card);
   }
 
   protected async changeOrganization(id: string): Promise<void> {
@@ -157,6 +161,7 @@ export class BoardPage implements OnInit {
     const queryParams = {
       clinica: this.store.organizationId() || null,
       funil: this.store.pipelineId() || null,
+      card: null,
     };
     this.router.navigate([], {
       queryParams,

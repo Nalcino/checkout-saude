@@ -197,9 +197,7 @@ class WhatsAppService:
     # Conversa
 
     def conversation(self, actor: User, opportunity_id: uuid.UUID, limit: int) -> Conversation:
-        card, _history, _tasks = OpportunityService(self.db, self.organization_id).view(
-            opportunity_id
-        )
+        card, *_ = OpportunityService(self.db, self.organization_id).view(opportunity_id)
         contact = self.contacts.get(card.opportunity.contact_id)
         if not contact:
             raise NotFoundError("Contato não encontrado")

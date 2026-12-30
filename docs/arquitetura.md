@@ -58,6 +58,17 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - Anotações não podem ser editadas nem apagadas. **O cliente da clínica também as lê.**
 - As datas são gravadas com fuso e exibidas no horário de quem usa.
 
+## Agenda
+
+- **A consulta é da oportunidade**, com as permissões dela. O cliente da clínica vê a agenda e não altera.
+- **O banco impede dois pacientes no mesmo horário** do profissional (`ex_appointments_professional`). Faltas e consultas desmarcadas liberam o horário.
+- **Cada oportunidade tem no máximo uma consulta por acontecer.** Remarcar muda essa consulta. Depois de uma falta, marcar de novo cria outra, para a falta continuar nos indicadores.
+- **O card segue a consulta** pela marca da etapa (`stages.appointment`), nunca pelo nome dela. Um card que já avançou não volta por causa de um retorno, e uma venda não se desfaz.
+- **Falta e desmarcação** tiram o card das etapas de consulta e criam a tarefa "Remarcar a consulta", com prazo de uma hora. Marcar cria "Ligar para confirmar a consulta" para 24 horas antes.
+- **Passado o horário, só resta dizer se a pessoa foi.** Remarcar ou desmarcar esconderia uma falta. Presença e falta podem ser corrigidas entre si.
+- Ao mudar uma consulta, a tela informa o horário que mostrava (`seen_at`). Se outra pessoa já remarcou, a API responde `409`.
+- Perder a oportunidade desmarca a consulta. Profissionais não são contas: não entram no sistema.
+
 ## Entrada de leads
 
 Há dois caminhos, com as mesmas regras: a planilha e as integrações.
@@ -98,7 +109,7 @@ Authorization: Bearer CÓDIGO
 
 - **Mesma origem:** o nginx entrega o Angular e repassa `/api` para a API. Não há CORS.
 - **As permissões são da API.** A tela só esconde o que a API recusaria.
-- **Dados pessoais ficam só na memória da página.** Nada vai para `localStorage`, e a URL só leva os ids da clínica e do funil.
+- **Dados pessoais ficam só na memória da página.** Nada vai para `localStorage`, e a URL só leva ids: da clínica, do funil e, vindo da agenda, do card.
 - **O código do convite vai depois do `#` no link** (`/convite#código`). O navegador não envia essa parte ao servidor, então ela não chega aos logs, e a página a tira do endereço ao abrir.
 - **O convite aparece uma única vez**, para quem o gerou. O banco guarda só o hash.
 - **Uma alteração recusada recarrega o quadro**, para mostrar a posição real do card.

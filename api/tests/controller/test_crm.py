@@ -191,7 +191,7 @@ def test_editing_a_pipeline(world, funnel, card):
 
 def test_a_stale_pipeline_edit_does_not_erase_the_other_one(world, funnel):
     url = f"{funnel.url}/pipelines/{funnel.id}"
-    stages = [{k: s[k] for k in ("id", "name", "won")} for s in funnel.stages]
+    stages = [{k: s[k] for k in ("id", "name", "won", "appointment")} for s in funnel.stages]
     opened = {"name": funnel.name, "stages": stages}
 
     def put(client, stages, seen, name=funnel.name):

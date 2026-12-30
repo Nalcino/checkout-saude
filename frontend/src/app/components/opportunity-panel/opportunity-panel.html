@@ -149,6 +149,9 @@
       </label>
       @if (losing()) {
         <div class="loss">
+          @if (booked()) {
+            <p>A consulta marcada será desmarcada.</p>
+          }
           <label class="field">
             Por que foi perdida?
             <select #why (change)="reason.set(why.value)">
@@ -188,6 +191,7 @@
     }
 
     @if (card().status !== 'lost') {
+      <app-card-appointment [card]="card()" [editable]="editable()" />
       <app-card-tasks [card]="card()" [editable]="editable()" />
     }
   </div>
@@ -213,6 +217,9 @@
         @for (event of store.selected()!.history; track $index) {
           <li>
             <b>{{ describe(event) }}</b>
+            @if (event.appointment_at) {
+              <p class="written">{{ event.appointment_at | date: 'dd/MM/yyyy HH:mm' }}</p>
+            }
             @if (event.note) {
               <p class="written">{{ event.note }}</p>
             }

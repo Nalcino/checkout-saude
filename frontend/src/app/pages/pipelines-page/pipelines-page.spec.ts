@@ -75,9 +75,9 @@ describe('PipelinesPage', () => {
       name: 'Novos leads',
       active: true,
       stages: [
-        { id: 's1', name: 'Novo lead', won: false },
-        { id: undefined, name: 'Triagem', won: false },
-        { id: 's3', name: 'Consulta paga', won: true },
+        { id: 's1', name: 'Novo lead', won: false, appointment: null },
+        { id: undefined, name: 'Triagem', won: false, appointment: null },
+        { id: 's3', name: 'Consulta paga', won: true, appointment: null },
       ],
       seen: { name: 'Novos leads', stages: STAGES },
     });
@@ -147,5 +147,25 @@ describe('PipelinesPage', () => {
     await start(false);
     expect(button('Novo funil')).toBeUndefined();
     expect(button('Novos leads')!.disabled).toBe(true);
+  });
+
+  it('cada situação da agenda leva a uma etapa só', async () => {
+    await start();
+    await click('Novos leads');
+    const selects = () => [...page.querySelectorAll<HTMLSelectElement>('ol select')];
+    const choose = async (index: number) => {
+      selects()[index].value = 'scheduled';
+      selects()[index].dispatchEvent(new Event('change'));
+      await render();
+    };
+    expect(selects()[0].disabled).toBe(true);
+    await choose(1);
+    await choose(2);
+    await click('Salvar funil');
+    const request = http.expectOne({ url: `${URL}/p1`, method: 'PUT' });
+    const marks = request.request.body.stages.map((s: { appointment: string }) => s.appointment);
+    expect(marks).toEqual([null, null, 'scheduled']);
+    request.flush({});
+    await serve();
   });
 });

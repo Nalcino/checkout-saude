@@ -9,14 +9,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { Column, Opportunity, PendingTask, Role, User } from './models/crm.model';
+import { AgendaItem, Column, Opportunity, PendingTask, Role, User } from './models/crm.model';
 import { Session, apiInterceptor } from './services/session';
 
 /** Dados fictícios e uma API falsa para os testes. */
 export const STAGES = [
-  { id: 's1', name: 'Novo lead', won: false },
-  { id: 's2', name: 'Em atendimento', won: false },
-  { id: 's3', name: 'Consulta paga', won: true },
+  { id: 's1', name: 'Novo lead', won: false, appointment: null },
+  { id: 's2', name: 'Em atendimento', won: false, appointment: null },
+  { id: 's3', name: 'Consulta paga', won: true, appointment: null },
 ];
 
 export const user = (role: Role = 'operator'): User => ({
@@ -40,6 +40,7 @@ export const card = (changes: Partial<Opportunity> = {}): Opportunity => ({
   loss_reason_id: null,
   source: null,
   next_task: null,
+  appointment_at: null,
   ...changes,
 });
 
@@ -54,6 +55,22 @@ export const pending = (changes: Partial<PendingTask> = {}): PendingTask => ({
   contact_name: 'José Lima',
   owner_name: 'Bruna',
   pipeline_id: 'p1',
+  ...changes,
+});
+
+export const visit = (changes: Partial<AgendaItem> = {}): AgendaItem => ({
+  id: 'v1',
+  opportunity_id: 'o1',
+  professional_id: 'd1',
+  professional_name: 'Dra. Helena',
+  starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+  minutes: 30,
+  status: 'scheduled',
+  contact_name: 'José Lima',
+  title: 'Implante',
+  pipeline_id: 'p1',
+  owner_id: 'me',
+  owner_name: 'Bruna',
   ...changes,
 });
 

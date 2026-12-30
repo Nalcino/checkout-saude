@@ -29,6 +29,11 @@ class Task(Base):
             ["opportunities.organization_id", "opportunities.id"],
             name="fk_tasks_opportunity",
         ),
+        ForeignKeyConstraint(
+            ["organization_id", "appointment_id"],
+            ["appointments.organization_id", "appointments.id"],
+            name="fk_tasks_appointment",
+        ),
         CheckConstraint("done_at IS NOT NULL OR done_by IS NULL", name="ck_tasks_done"),
         Index("ix_tasks_opportunity", "opportunity_id", "due_at", "id"),
         Index(
@@ -44,6 +49,8 @@ class Task(Base):
     request_id: Mapped[uuid.UUID]
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"))
     opportunity_id: Mapped[uuid.UUID]
+    # Criada pela agenda: a consulta seguir em frente conclui a tarefa.
+    appointment_id: Mapped[uuid.UUID | None]
     # Cifrado: "ligar sobre o implante" também é dado de saúde.
     title: Mapped[str] = mapped_column(EncryptedText)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from app.config import get_settings
 from app.controller import (
+    appointment_controller,
     auth_controller,
     contact_controller,
     dashboard_controller,
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(pipeline_controller.router)
     app.include_router(opportunity_controller.router)
     app.include_router(task_controller.router)
+    app.include_router(appointment_controller.router)
     app.include_router(intake_controller.router)
     app.include_router(whatsapp_controller.router)
     app.include_router(meta_controller.router)

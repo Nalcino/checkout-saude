@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  gap: 18px;
+}
+
+.actions button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+}

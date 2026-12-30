@@ -5,10 +5,29 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.model import LossReason, Opportunity, OpportunityEvent, OpportunityStatus, Stage, User
+from app.model import (
+    UPCOMING,
+    Appointment,
+    AppointmentStatus,
+    LossReason,
+    Opportunity,
+    OpportunityEvent,
+    OpportunityStatus,
+    Stage,
+    User,
+)
 
 # Sinais de que uma pessoa trabalhou o lead. Criar, editar ou distribuir não é atender.
-ATTENDED = ("moved", "won", "lost", "note", "task_done")
+ATTENDED = (
+    "moved",
+    "won",
+    "lost",
+    "note",
+    "task_done",
+    "appt_scheduled",
+    "appt_changed",
+    "appt_confirmed",
+)
 
 _WON = Opportunity.status == OpportunityStatus.WON
 _VALUE = func.coalesce(func.sum(Opportunity.value_cents).filter(_WON), 0)
@@ -31,6 +50,15 @@ class Sales:
     count: int
     value_cents: int
     with_value: int
+
+
+@dataclass(frozen=True)
+class Visits:
+    """Consultas cujo horário caiu no período."""
+
+    attended: int
+    missed: int
+    unrecorded: int
 
 
 @dataclass(frozen=True)
@@ -85,6 +113,24 @@ class DashboardRepository:
         ).where(self._closed(period), _WON)
         count, value, with_value = self.db.execute(query).one()
         return Sales(count, int(value), with_value)
+
+    def visits(self, period: Period) -> Visits:
+        status = Appointment.status
+        query = (
+            select(
+                func.count().filter(status == AppointmentStatus.ATTENDED),
+                func.count().filter(status == AppointmentStatus.MISSED),
+                func.count().filter(status.in_(UPCOMING), Appointment.ends_at <= func.now()),
+            )
+            .select_from(Appointment)
+            .join(Opportunity, Opportunity.id == Appointment.opportunity_id)
+            .where(
+                self._here,
+                Appointment.starts_at >= period.start,
+                Appointment.starts_at < period.end,
+            )
+        )
+        return Visits(*self.db.execute(query).one())
 
     def sources(self, period: Period) -> list[SourceRow]:
         """Leads que entraram no período e o que já virou venda entre eles."""

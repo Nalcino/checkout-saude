@@ -1,6 +1,14 @@
 import uuid
 
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.model.base import Base
@@ -31,6 +39,9 @@ class Stage(Base):
             name="fk_stages_pipeline",
         ),
         UniqueConstraint("organization_id", "pipeline_id", "id", name="uq_stages_pipeline"),
+        CheckConstraint(
+            "appointment IN ('scheduled', 'confirmed', 'attended')", name="ck_stages_appointment"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -40,6 +51,8 @@ class Stage(Base):
     position: Mapped[int]
     # Chegar a uma etapa de ganho fecha a oportunidade como ganha.
     won: Mapped[bool] = mapped_column(default=False)
+    # Situação da consulta que traz o card para cá. O nome da etapa é livre.
+    appointment: Mapped[str | None] = mapped_column(String(10))
     active: Mapped[bool] = mapped_column(default=True)
 
 

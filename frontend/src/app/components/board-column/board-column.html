@@ -19,9 +19,12 @@
     >
       <button type="button">{{ card.contact_name }}</button>
       <p class="title">{{ card.title }}</p>
+      @if (card.appointment_at; as at) {
+        <p class="visit">Consulta {{ weekday(at) }}, {{ clock(at) }}</p>
+      }
       @if (card.next_task; as task) {
         <app-next-action [task]="task" [now]="now()" />
-      } @else if (card.status === 'open') {
+      } @else if (card.status === 'open' && !card.appointment_at) {
         <p class="none">Sem próxima ação</p>
       }
       <p class="foot">

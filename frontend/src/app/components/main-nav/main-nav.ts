@@ -5,7 +5,7 @@ import { ROLES } from '../../services/format';
 import { Session } from '../../services/session';
 
 export type Section =
-  'board' | 'tasks' | 'dashboard' | 'leads' | 'pipelines' | 'organizations' | 'accounts';
+  'board' | 'tasks' | 'agenda' | 'dashboard' | 'leads' | 'pipelines' | 'organizations' | 'accounts';
 
 @Component({
   selector: 'app-main-nav',
@@ -25,6 +25,7 @@ export class MainNav {
     const links: { id: Section; name: string; path: string; ver: string | null }[] = [
       { id: 'board', name: 'Funil', path: '/', ver: null },
       { id: 'tasks', name: own ? 'Minhas tarefas' : 'Tarefas', path: '/', ver: 'tarefas' },
+      { id: 'agenda', name: 'Agenda', path: '/agenda', ver: null },
       { id: 'dashboard', name: 'Indicadores', path: '/indicadores', ver: null },
     ];
     if (this.session.staff()) {

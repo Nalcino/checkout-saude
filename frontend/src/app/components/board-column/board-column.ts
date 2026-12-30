@@ -1,7 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { Opportunity } from '../../models/crm.model';
 import { ColumnView } from '../../services/board-store';
-import { money } from '../../services/format';
+import { clock, money, weekday } from '../../services/format';
 import { NextAction } from '../next-action/next-action';
 
 @Component({
@@ -19,6 +19,8 @@ export class BoardColumn {
   readonly dragged = output<Opportunity>();
   readonly dropped = output<void>();
   protected readonly money = money;
+  protected readonly weekday = weekday;
+  protected readonly clock = clock;
 
   protected start(event: DragEvent, card: Opportunity): void {
     // Só o id: o texto arrastado pode ser solto em outro programa.

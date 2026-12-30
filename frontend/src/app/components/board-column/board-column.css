@@ -76,6 +76,12 @@ article button {
   font-size: 14px;
 }
 
+.visit {
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .none {
   color: var(--muted);
   font-size: 13px;

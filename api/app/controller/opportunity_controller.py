@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query
 
 from app.controller.deps import ActiveTenant, Commercial, CurrentUser, Db, Staff, Tenant
 from app.controller.schemas import (
+    AgendaOut,
     EventOut,
     LoseIn,
     MoveIn,
@@ -64,11 +65,12 @@ def create_opportunity(
 def get_opportunity(
     organization: Tenant, opportunity_id: uuid.UUID, _user: CurrentUser, db: Db
 ) -> OpportunityDetailOut:
-    card, history, tasks = OpportunityService(db, organization).view(opportunity_id)
+    card, history, tasks, appointments = OpportunityService(db, organization).view(opportunity_id)
     return OpportunityDetailOut(
         opportunity=OpportunityOut.of(card),
         history=[EventOut.model_validate(e) for e in history],
         tasks=[TaskOut.model_validate(t) for t in tasks],
+        appointments=[AgendaOut.of(a) for a in appointments],
         has_messages=MessageRepository(db, organization).any(card.opportunity.contact_id),
     )
 

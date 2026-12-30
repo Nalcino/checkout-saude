@@ -20,6 +20,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/board-page/board-page').then((m) => m.BoardPage),
   },
   {
+    path: 'agenda',
+    title: 'Agenda · ANX',
+    canActivate: [signedIn],
+    loadComponent: () => import('./pages/agenda-page/agenda-page').then((m) => m.AgendaPage),
+  },
+  {
     path: 'indicadores',
     title: 'Indicadores · ANX',
     canActivate: [signedIn],

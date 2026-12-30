@@ -1,0 +1,118 @@
+<app-main-nav current="agenda">
+  @if (organizations().length) {
+    <label class="clinic">
+      Clínica
+      <select #clinic (change)="openOrganization(clinic.value)">
+        @for (option of organizations(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === organizationId()">
+            {{ option.name }}{{ option.active ? '' : ' (desativada)' }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+</app-main-nav>
+
+<main>
+  <header>
+    <h1>Agenda</h1>
+    <app-whatsapp-status [organizationId]="organizationId()" />
+    <div class="tools">
+      <div class="group" role="group" aria-label="Mudar o período">
+        <button
+          type="button"
+          [attr.aria-label]="daily() ? 'Dia anterior' : 'Semana anterior'"
+          (click)="go(-1)"
+        >
+          ←
+        </button>
+        <button type="button" (click)="go(0)">Hoje</button>
+        <button
+          type="button"
+          [attr.aria-label]="daily() ? 'Próximo dia' : 'Próxima semana'"
+          (click)="go(1)"
+        >
+          →
+        </button>
+      </div>
+      <div class="group" role="group" aria-label="Mostrar por">
+        <button type="button" [attr.aria-pressed]="daily()" (click)="setDaily(true)">Dia</button>
+        <button type="button" [attr.aria-pressed]="!daily()" (click)="setDaily(false)">
+          Semana
+        </button>
+      </div>
+      @if (professionals().length) {
+        <select #who aria-label="Profissional" (change)="professional.set(who.value)">
+          <option value="">Todos os profissionais</option>
+          @for (option of professionals(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === professional()">
+              {{ option.name }}
+            </option>
+          }
+        </select>
+      }
+      @if (session.staff() && organization()?.active) {
+        <button class="secondary" type="button" (click)="managing.set(!managing())">
+          Profissionais
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="work">
+    <div class="days" [class.daily]="daily()" [attr.aria-busy]="!items() && !error()">
+      @for (day of days(); track day.key) {
+        <section [attr.aria-labelledby]="'dia-' + day.key" [class.today]="day.today">
+          <h2 [id]="'dia-' + day.key">
+            {{ day.name }}
+            @if (day.today) {
+              <span>hoje</span>
+            }
+          </h2>
+          @for (item of day.items; track item.id) {
+            <a
+              [class]="pending(item) ? 'pending' : item.status"
+              routerLink="/"
+              [queryParams]="{
+                clinica: organizationId(),
+                funil: item.pipeline_id,
+                card: item.opportunity_id,
+              }"
+            >
+              <time [attr.datetime]="item.starts_at"
+                >{{ clock(item.starts_at) }} às {{ clock(item.starts_at, item.minutes) }}</time
+              >
+              <b>{{ item.contact_name }}</b>
+              <span>{{ item.title }}</span>
+              <span>{{ item.professional_name }}</span>
+              <em>{{ pending(item) ? 'Falta registrar' : names[item.status] }}</em>
+            </a>
+          } @empty {
+            @if (items()) {
+              <p>Nenhuma consulta</p>
+            }
+          }
+        </section>
+      }
+    </div>
+    @if (managing()) {
+      <app-professionals
+        class="panel"
+        [organizationId]="organizationId()"
+        [list]="professionals()"
+        (changed)="loadProfessionals()"
+        (closed)="managing.set(false)"
+      />
+    }
+  </div>
+
+  <footer>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    } @else if (items() && !organizations().length) {
+      <p>Você ainda não tem acesso a nenhuma clínica. Fale com a gestão.</p>
+    } @else {
+      <p>Para marcar uma consulta, abra o card da pessoa no funil.</p>
+    }
+  </footer>
+</main>
