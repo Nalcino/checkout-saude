@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--back);
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+b {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+span {
+  font-weight: 600;
+}
+
+i {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--edge);
+}
+
+i i {
+  margin: 0;
+  background: currentcolor;
+}
+
+.plain {
+  --text: var(--link);
+  --back: #f1f6f9;
+  --edge: #d3e0e8;
+}
+
+.ok {
+  --text: #11683a;
+  --back: #eaf7f0;
+  --edge: #b5dfc7;
+}
+
+.warn {
+  --text: #7d5200;
+  --back: #fff6da;
+  --edge: #f0d68c;
+}
+
+.late {
+  --text: var(--danger);
+  --back: #fcf0f1;
+  --edge: #ecc3ca;
+}

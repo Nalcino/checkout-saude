@@ -65,3 +65,55 @@ input[type='search'] {
     grid-template-columns: repeat(var(--n), 240px);
   }
 }
+
+.tools {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.tools .primary {
+  margin-left: auto;
+}
+
+dialog {
+  width: min(1080px, calc(100vw - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+dialog.small {
+  width: min(520px, calc(100vw - 48px));
+}
+
+dialog::backdrop {
+  background: rgb(6 42 79 / 55%);
+}
+
+.messages {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+@media (max-width: 760px) {
+  dialog,
+  dialog.small {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}

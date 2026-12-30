@@ -1,7 +1,8 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Opportunity, Task } from '../../models/crm.model';
 import { BoardStore } from '../../services/board-store';
-import { due, isLate, toLocalInput } from '../../services/format';
+import { toLocalInput } from '../../services/format';
+import { NextAction } from '../next-action/next-action';
 
 /** Um formulário aberto: tarefa nova ou uma existente em edição. */
 interface Draft {
@@ -14,6 +15,7 @@ interface Draft {
 
 @Component({
   selector: 'app-card-tasks',
+  imports: [NextAction],
   templateUrl: './card-tasks.html',
   styleUrl: './card-tasks.css',
 })
@@ -23,8 +25,6 @@ export class CardTasks {
   readonly editable = input.required<boolean>();
   /** Memorizado: recarregar o mesmo card não pode apagar o que está sendo preenchido. */
   private readonly cardId = computed(() => this.card().id);
-  protected readonly due = due;
-  protected readonly isLate = isLate;
   protected readonly error = signal('');
   protected readonly draft = linkedSignal<string, Draft | null>({
     source: this.cardId,

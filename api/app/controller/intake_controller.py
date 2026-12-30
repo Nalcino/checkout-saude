@@ -2,10 +2,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 
-from app.controller.deps import ActiveTenant, Db, Staff, Tenant
+from app.controller.deps import ActiveTenant, BearerToken, Db, Staff, Tenant
 from app.controller.errors import row_message
 from app.controller.schemas import (
     ActiveIn,
@@ -26,7 +25,7 @@ from app.service.lead_source_service import LeadSourceService, authenticate
 router = APIRouter(tags=["Entrada de leads"])
 
 
-def _out(service: LeadSourceService, source: LeadSource) -> LeadSourceOut:
+def source_out(service: LeadSourceService, source: LeadSource) -> LeadSourceOut:
     return LeadSourceOut(
         id=source.id,
         name=source.name,
@@ -62,7 +61,7 @@ def import_contacts(
 @router.get("/organizations/{organization_id}/lead-sources")
 def list_lead_sources(organization: Tenant, _user: Staff, db: Db) -> list[LeadSourceOut]:
     service = LeadSourceService(db, organization)
-    return [_out(service, source) for source in service.list()]
+    return [source_out(service, source) for source in service.list()]
 
 
 @router.post("/organizations/{organization_id}/lead-sources", status_code=201)
@@ -71,7 +70,7 @@ def create_lead_source(
 ) -> LeadSourceCreatedOut:
     service = LeadSourceService(db, organization)
     source, token = service.create(user, **body.model_dump())
-    return LeadSourceCreatedOut(source=_out(service, source), token=token)
+    return LeadSourceCreatedOut(source=source_out(service, source), token=token)
 
 
 @router.put("/organizations/{organization_id}/lead-sources/{source_id}/active")
@@ -79,7 +78,7 @@ def set_lead_source_active(
     organization: Tenant, source_id: uuid.UUID, body: ActiveIn, user: Staff, db: Db
 ) -> LeadSourceOut:
     service = LeadSourceService(db, organization)
-    return _out(service, service.set_active(user, source_id, body.active))
+    return source_out(service, service.set_active(user, source_id, body.active))
 
 
 @router.put("/organizations/{organization_id}/lead-sources/{source_id}/owners")
@@ -87,7 +86,7 @@ def set_lead_source_owners(
     organization: ActiveTenant, source_id: uuid.UUID, body: LeadOwnersIn, user: Staff, db: Db
 ) -> LeadSourceOut:
     service = LeadSourceService(db, organization)
-    return _out(service, service.set_owners(user, source_id, body.owner_ids))
+    return source_out(service, service.set_owners(user, source_id, body.owner_ids))
 
 
 @router.post("/organizations/{organization_id}/lead-sources/{source_id}/token", status_code=201)
@@ -97,12 +96,7 @@ def renew_lead_source_token(
     return LeadTokenOut(token=LeadSourceService(db, organization).renew_token(user, source_id))
 
 
-def lead_source(
-    db: Db,
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
-    ],
-) -> LeadSource:
+def lead_source(db: Db, credentials: BearerToken) -> LeadSource:
     return authenticate(db, credentials.credentials if credentials else None)
 
 

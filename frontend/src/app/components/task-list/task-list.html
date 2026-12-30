@@ -3,7 +3,7 @@
     <h2>
       {{ group.name }} <span>{{ group.tasks.length }}</span>
     </h2>
-    <ul [class.late]="group.name === 'Atrasadas'">
+    <ul>
       @for (task of group.tasks; track task.id) {
         <li [class.selected]="task.opportunity_id === store.selected()?.opportunity?.id">
           <button class="open" type="button" (click)="opened.emit(task)">
@@ -13,7 +13,10 @@
               }}{{ store.onlyMine() ? '' : ' · ' + (task.owner_name ?? 'Sem responsável') }}
             </span>
           </button>
-          <time [attr.datetime]="task.due_at">{{ due(task.due_at, store.now()) }}</time>
+          @let u = urgency(task, store.now());
+          <time [attr.datetime]="task.due_at" [class]="u.level">
+            {{ u.spent === null ? due(task.due_at, store.now()) : u.text }}
+          </time>
           @if (editable()) {
             <button
               class="secondary"

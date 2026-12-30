@@ -4,7 +4,9 @@
     <button class="close" type="button" (click)="closed.emit()">Fechar</button>
   </header>
   <form [formGroup]="form" (ngSubmit)="submit()" autocomplete="off">
-    <label class="field">Nome do contato<input formControlName="name" maxlength="120" /></label>
+    <label class="field"
+      >Nome do contato<input formControlName="name" maxlength="120" autofocus
+    /></label>
     <label class="field">
       Telefone com DDD<input type="tel" formControlName="phone" maxlength="30" />
     </label>
@@ -29,8 +31,11 @@
     </button>
   </form>
   @if (session.user()?.role === 'operator') {
-    <p>Você fica como responsável.</p>
+    <p>Você fica como responsável e tem 20 minutos para o primeiro contato.</p>
   } @else {
-    <p>Entra sem responsável, para um operador assumir.</p>
+    <p>
+      Entra sem responsável: escolha o operador no card, que abre em seguida. O prazo de 20 minutos
+      para o primeiro contato começa ao criar.
+    </p>
   }
 </aside>

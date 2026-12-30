@@ -7,12 +7,13 @@ import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
 import { money, whole } from '../../services/format';
 import { PERIODS, PeriodId, duration, percent, periodOf } from '../../services/period';
+import { WhatsAppStatus } from '../../components/whatsapp-status/whatsapp-status';
 import { Session } from '../../services/session';
 
 /** Resultados de um funil no período, para a gestão, a operação e a clínica. */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [MainNav, NgTemplateOutlet],
+  imports: [MainNav, NgTemplateOutlet, WhatsAppStatus],
   templateUrl: './dashboard-page.html',
   styleUrls: ['../shell.css', './dashboard-page.css'],
 })

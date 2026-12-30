@@ -8,6 +8,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,6 +24,12 @@ class LeadSource(Base):
         UniqueConstraint("organization_id", "id", name="uq_lead_sources_organization_id"),
         UniqueConstraint("token_hash", name="uq_lead_sources_token"),
         Index("uq_lead_sources_name", "organization_id", text("lower(name)"), unique=True),
+        Index(
+            "uq_lead_sources_whatsapp",
+            "organization_id",
+            unique=True,
+            postgresql_where=text("whatsapp"),
+        ),
         ForeignKeyConstraint(
             ["organization_id", "pipeline_id"],
             ["pipelines.organization_id", "pipelines.id"],
@@ -36,6 +43,8 @@ class LeadSource(Base):
     name: Mapped[str] = mapped_column(String(80))
     token_hash: Mapped[str] = mapped_column(String(64))
     active: Mapped[bool] = mapped_column(default=True)
+    # O número de WhatsApp da clínica. No máximo um, com a conexão guardada na Evolution API.
+    whatsapp: Mapped[bool] = mapped_column(default=False, server_default=false())
     last_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Contagem do minuto atual, para conter um código vazado ou um sistema em repetição.
     window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

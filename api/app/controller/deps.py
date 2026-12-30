@@ -1,12 +1,15 @@
 import uuid
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import get_db, set_actor
+from app.gateway.evolution import Evolution
 from app.model import Role, User
 from app.model.errors import ConflictError, ForbiddenError
 from app.service.auth_service import AuthService
@@ -19,6 +22,19 @@ Config = Annotated[Settings, Depends(get_settings)]
 
 def session_token(request: Request, settings: Config) -> str | None:
     return request.cookies.get(settings.cookie_name)
+
+
+@lru_cache
+def _gateway() -> Evolution:
+    return Evolution(get_settings())
+
+
+def whatsapp_gateway(settings: Config) -> Evolution | None:
+    """None quando o WhatsApp não está configurado neste servidor."""
+    return _gateway() if settings.whatsapp_enabled else None
+
+
+WhatsAppGateway = Annotated[Evolution | None, Depends(whatsapp_gateway)]
 
 
 Token = Annotated[str | None, Depends(session_token)]
@@ -63,6 +79,10 @@ def active_tenant(organization_id: uuid.UUID, _user: CurrentUser, db: Db) -> uui
 
 Tenant = Annotated[uuid.UUID, Depends(tenant)]
 ActiveTenant = Annotated[uuid.UUID, Depends(active_tenant)]
+
+
+# Código de um sistema externo.
+BearerToken = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
 
 
 def client_ip(request: Request) -> str:

@@ -1,13 +1,7 @@
 <h3>Próximas ações</h3>
 @for (task of store.selected()?.tasks; track task.id) {
-  <div class="task" [class.late]="isLate(task.due_at, store.now())">
-    <p>
-      <b>{{ task.title }}</b>
-      <span
-        >{{ isLate(task.due_at, store.now()) ? 'Atrasada: ' : ''
-        }}{{ due(task.due_at, store.now()) }}</span
-      >
-    </p>
+  <div class="task">
+    <app-next-action [task]="task" [now]="store.now()" />
     @if (editable()) {
       <div class="actions">
         <button

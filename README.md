@@ -54,7 +54,7 @@ Toda requisição que altera dados precisa do cabeçalho `X-Requested-With: chec
 │   └── models/           # formatos dos dados
 ├── infra/postgres/       # criação do usuário restrito da API
 ├── infra/production/     # servidor na internet: instalar, atualizar e restaurar backup
-└── docs/arquitetura.md   # decisões, segurança e o que falta para produção
+└── docs/                 # arquitetura, segurança e WhatsApp
 ```
 
 ## Branches

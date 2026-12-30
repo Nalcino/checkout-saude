@@ -17,10 +17,13 @@ import {
 import { ApiError, toApiError } from './api-error';
 import { CrmApi } from './crm-api';
 import { daysUntil, isLate, normalize } from './format';
+import { poll } from './poll';
 import { Session } from './session';
 
 export const FILTERS = ['Todos', 'Meus', 'Sem responsável', 'Perdidas'] as const;
 export type Filter = (typeof FILTERS)[number];
+
+const STALE = 'Não foi possível atualizar o quadro. Ele pode estar desatualizado.';
 
 export interface ColumnView extends Column {
   /** Há mais cards no servidor do que os carregados. */
@@ -49,6 +52,7 @@ export class BoardStore {
   private readonly session = inject(Session);
   private version = 0;
   private opening = 0;
+  private watching = false;
 
   readonly organizations = signal<Organization[]>([]);
   readonly organizationId = signal('');
@@ -124,6 +128,7 @@ export class BoardStore {
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), 30_000);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    poll(() => this.watch(), 15_000);
   }
 
   canChange(card: Opportunity): boolean {
@@ -185,21 +190,53 @@ export class BoardStore {
     const version = ++this.version;
     const [org, pipeline] = [this.organizationId(), this.pipelineId()];
     try {
-      const [columns, lost, tasks] = await Promise.all([
-        this.api.board(org, pipeline),
-        this.api.lost(org, pipeline),
-        this.api.tasks(org, this.onlyMine() ? this.session.user()!.id : null),
-      ]);
-      if (version !== this.version) return;
-      this.columns.set(columns);
-      this.lost.set(lost);
-      this.tasks.set(tasks);
-      this.now.set(Date.now());
+      const found = await this.load(org, pipeline);
+      if (version === this.version) this.show(found);
     } catch (error) {
       if (version === this.version) this.fail(error);
     } finally {
       if (version === this.version) this.loading.set(false);
     }
+  }
+
+  /** Traz o que mudou sem ninguém pedir. Não mexe no que a pessoa está fazendo. */
+  private async watch(): Promise<void> {
+    if (this.watching || this.loading() || this.busy() || !this.pipelineId()) return;
+    const [version, opening] = [this.version, this.opening];
+    const org = this.organizationId();
+    const card = this.selected()?.opportunity.id;
+    this.watching = true;
+    try {
+      const [found, detail] = await Promise.all([
+        this.load(org, this.pipelineId()),
+        // O contato fica de fora: cada consulta a ele é registrada na auditoria.
+        card ? this.api.opportunity(org, card) : null,
+      ]);
+      // Uma ação da pessoa já trouxe, ou vai trazer, dados mais novos.
+      if (version !== this.version || this.busy()) return;
+      if (this.error() === STALE || !this.columns().length) this.error.set('');
+      this.show(found);
+      if (detail && opening === this.opening) this.selected.set(detail);
+    } catch {
+      if (version === this.version && !this.busy()) this.error.set(STALE);
+    } finally {
+      this.watching = false;
+    }
+  }
+
+  private load(org: string, pipeline: string) {
+    return Promise.all([
+      this.api.board(org, pipeline),
+      this.api.lost(org, pipeline),
+      this.api.tasks(org, this.onlyMine() ? this.session.user()!.id : null),
+    ]);
+  }
+
+  private show([columns, lost, tasks]: [Column[], Opportunity[], PendingTask[]]): void {
+    this.columns.set(columns);
+    this.lost.set(lost);
+    this.tasks.set(tasks);
+    this.now.set(Date.now());
   }
 
   async open(card: Pick<Opportunity, 'id' | 'contact_id'>): Promise<void> {
@@ -293,6 +330,12 @@ export class BoardStore {
   addNote(card: Opportunity, text: string): Promise<boolean> {
     return this.change(card, 'Anotação salva no histórico.', (org) =>
       this.api.addNote(org, card.id, text),
+    );
+  }
+
+  sendMessage(card: Opportunity, requestId: string, text: string): Promise<boolean> {
+    return this.change(card, `Mensagem para ${card.contact_name} enviada.`, (org) =>
+      this.api.sendMessage(org, card.id, requestId, text),
     );
   }
 

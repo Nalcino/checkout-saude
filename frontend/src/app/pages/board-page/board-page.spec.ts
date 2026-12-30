@@ -39,6 +39,7 @@ describe('BoardPage', () => {
     http.expectOne(`${OPPORTUNITIES}/o1`).flush({
       opportunity,
       tasks,
+      has_messages: false,
       history: [
         {
           at: '2026-12-27T12:00:00Z',
@@ -369,5 +370,63 @@ describe('BoardPage', () => {
     await render();
     expect(page.querySelector('aside')).toBeNull();
     expect(page.querySelectorAll('article').length).toBe(1);
+  });
+
+  it('abre o card em uma janela e mostra nela os avisos', async () => {
+    await start();
+    await click('José Lima');
+    await serveDetail();
+    const box = page.querySelector('dialog')!;
+    expect(box.open).toBe(true);
+    expect(box.querySelector('app-opportunity-panel')).toBeTruthy();
+    expect(page.querySelector('footer')).toBeNull();
+    await click('Mover para Em atendimento');
+    http.expectOne(`${OPPORTUNITIES}/o1/move`).flush(failure('Outra pessoa já moveu'), {
+      status: 409,
+      statusText: 'Conflict',
+    });
+    await serveRefresh(http, [card()]);
+    await serveDetail();
+    expect(box.querySelector('.messages [role=alert]')!.textContent).toBe('Outra pessoa já moveu');
+    await click('Fechar');
+    expect(page.querySelector('dialog')).toBeNull();
+    expect(page.querySelector('footer')).toBeTruthy();
+  });
+
+  it('Esc ou clique fora fecham, mas perguntam antes de descartar um texto', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await start();
+    const escape = async () => {
+      const event = new Event('cancel', { cancelable: true });
+      page.querySelector('dialog')!.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await render();
+    };
+    await click('José Lima');
+    await serveDetail();
+    const note = page.querySelector('textarea')!;
+    note.value = 'Pediu retorno';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await escape();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(note.isConnected).toBe(true);
+    ask.mockReturnValue(true);
+    await escape();
+    expect(page.querySelector('dialog')).toBeNull();
+
+    await click('José Lima');
+    await serveDetail();
+    const box = page.querySelector('dialog')!;
+    // Selecionar um texto e soltar o mouse lá fora não fecha.
+    box.querySelector('h2')!.dispatchEvent(new Event('mousedown', { bubbles: true }));
+    box.click();
+    await render();
+    expect(box.isConnected).toBe(true);
+    box.dispatchEvent(new Event('mousedown'));
+    box.click();
+    await render();
+    expect(box.isConnected).toBe(false);
+    expect(ask).toHaveBeenCalledTimes(2);
+    ask.mockRestore();
   });
 });

@@ -18,6 +18,7 @@ from app.controller import (
     pipeline_controller,
     task_controller,
     user_controller,
+    whatsapp_controller,
 )
 from app.controller.deps import Db
 from app.controller.errors import message_of
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(opportunity_controller.router)
     app.include_router(task_controller.router)
     app.include_router(intake_controller.router)
+    app.include_router(whatsapp_controller.router)
     app.include_router(dashboard_controller.router)
 
     @app.get("/health", tags=["Operação"])

@@ -49,6 +49,10 @@ describe('LeadsPage', () => {
       { id: 'u3', name: 'Davi' },
     ]);
     await serveSources(list);
+    http
+      .expectOne('/api/organizations/a/whatsapp')
+      .flush({ state: 'off', phone: null, source: null, unidentified: 0 });
+    await render();
   }
 
   async function mark(scope: string, ...names: string[]) {

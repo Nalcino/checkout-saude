@@ -78,6 +78,8 @@ def test_import_reports_each_row_and_can_be_repeated(world, send, cards):
     assert found["José Lima"]["value_cents"] == 480_000
     assert found["José Lima"]["owner_id"] is None
     assert found["Marina"]["source"] == "Base antiga"
+    # Uma planilha não estoura centenas de prazos de uma vez.
+    assert not any(c["next_task"] for c in found.values())
 
 
 def test_simultaneous_imports_do_not_duplicate(world, send, cards):
@@ -254,6 +256,8 @@ def test_lead_enters_the_board_without_owner(world, funnel, lead, cards):  # noq
         "Site",
         None,
     )
+    task = created["next_task"]
+    assert (task["title"], task["sla_minutes"]) == ("Fazer o primeiro contato", 20)
     detail = world.client.get(f"{funnel.url}/opportunities/{created['id']}").json()
     event = detail["history"][0]
     assert (event["kind"], event["note"], event["actor_name"]) == (
@@ -267,14 +271,24 @@ def test_lead_enters_the_board_without_owner(world, funnel, lead, cards):  # noq
 
 def test_returning_lead_becomes_a_task_and_retries_are_ignored(world, funnel, lead, cards):  # noqa: F811
     lead(external_id="1")
+    [first] = cards()
     for _ in range(2):
         assert lead(external_id="2", message="Ainda quero").status_code == 202
+    # Insistir antes do primeiro contato não renova o prazo.
+    assert cards()[0]["next_task"] == first["next_task"]
+    done = f"{funnel.url}/tasks/{first['next_task']['id']}/done"
+    world.manager.put(done, json={"done": True}).raise_for_status()
     lead(external_id="3")
     lead(external_id="1")
     [only] = cards()
     assert only["next_task"]["title"] == "Retornar: novo contato por Site"
     detail = world.operator.get(f"{funnel.url}/opportunities/{only['id']}").json()
-    assert [e["kind"] for e in detail["history"]] == ["lead_returned", "lead_returned", "created"]
+    assert [e["kind"] for e in detail["history"]] == [
+        "lead_returned",
+        "task_done",
+        "lead_returned",
+        "created",
+    ]
     assert len(detail["tasks"]) == 1
 
 

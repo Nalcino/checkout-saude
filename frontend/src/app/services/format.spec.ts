@@ -1,4 +1,4 @@
-import { due, isLate, money, normalize, parseMoney, phone, toLocalInput } from './format';
+import { due, isLate, money, normalize, parseMoney, phone, toLocalInput, urgency } from './format';
 
 describe('format', () => {
   it.each([
@@ -43,5 +43,32 @@ describe('format', () => {
     expect(phone('11955550142')).toBe('(11) 95555-0142');
     expect(phone('1155550142')).toBe('(11) 5555-0142');
     expect(normalize(' JOSÉ Ângelo')).toBe('jose angelo');
+  });
+
+  it.each([
+    [0, 'ok', 'Faltam 20 min', 0],
+    [5, 'ok', 'Faltam 15 min', 25],
+    [10, 'warn', 'Faltam 10 min', 50],
+    [19.5, 'warn', 'Falta 1 min', 97.5],
+    [20, 'late', 'Prazo acabou agora', 100],
+    [25, 'late', 'Prazo estourado há 5 min', 100],
+    [20 + 130, 'late', 'Prazo estourado há 2 h', 100],
+    [20 + 60 * 24, 'late', 'Prazo estourado há 1 dia', 100],
+    [-1, 'ok', 'Faltam 20 min', 0], // relógio do computador atrasado
+  ])('%d min depois da mensagem: %s, %s', (minutes, level, text, spent) => {
+    const now = Date.now();
+    const due_at = new Date(now + (20 - minutes) * 60_000).toISOString();
+    expect(urgency({ due_at, sla_minutes: 20 }, now)).toEqual({ level, text, spent });
+  });
+
+  it('mostra a data nas tarefas comuns e nas remarcadas', () => {
+    const now = new Date(2026, 11, 31, 12).getTime();
+    const at = (hour: number) => new Date(2026, 11, 31, hour).toISOString();
+    const late = urgency({ due_at: at(9), sla_minutes: null }, now);
+    expect(late).toEqual({ level: 'late', text: 'Atrasada: hoje, 09:00', spent: null });
+    for (const sla_minutes of [null, 20]) {
+      const later = urgency({ due_at: at(15), sla_minutes }, now);
+      expect(later).toEqual({ level: 'plain', text: 'hoje, 15:00', spent: null });
+    }
   });
 });

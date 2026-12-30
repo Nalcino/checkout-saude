@@ -3,9 +3,11 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY = 64 * 1024
+# Um aviso do WhatsApp traz o texto inteiro e a miniatura da imagem.
+LARGER_BODIES = {"/whatsapp/events": 1024 * 1024}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Chamada por sistemas externos com um código próprio, e não com o cookie: não há CSRF.
-EXTERNAL_PATHS = {"/leads"}
+EXTERNAL_PATHS = {"/leads", "/whatsapp/events"}
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -43,20 +45,20 @@ class SecurityMiddleware:
                 response = _error(403, "Requisição recusada: falta o cabeçalho X-Requested-With")
                 await response(scope, receive, secure_send)
                 return
-            body = await self._read(receive)
+            body = await self._read(receive, LARGER_BODIES.get(scope["path"], MAX_BODY))
             if body is None:
-                await _error(413, "Corpo maior que 64 KB")(scope, receive, secure_send)
+                await _error(413, "Corpo maior que o permitido")(scope, receive, secure_send)
                 return
             receive = self._replay(body, receive)
         await self.app(scope, receive, secure_send)
 
     @staticmethod
-    async def _read(receive: Receive) -> bytes | None:
+    async def _read(receive: Receive, limit: int) -> bytes | None:
         body = bytearray()
         while True:
             message = await receive()
             body += message.get("body", b"")
-            if len(body) > MAX_BODY:
+            if len(body) > limit:
                 return None
             if message["type"] == "http.disconnect" or not message.get("more_body"):
                 return bytes(body)

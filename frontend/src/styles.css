@@ -44,6 +44,11 @@ textarea {
   color: inherit;
 }
 
+/* O fundo não rola atrás de uma janela aberta. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 button {
   cursor: pointer;
 }

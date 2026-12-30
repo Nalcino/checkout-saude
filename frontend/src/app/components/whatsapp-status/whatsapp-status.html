@@ -1,0 +1,10 @@
+@if (state(); as now) {
+  @if (session.staff()) {
+    <a routerLink="/leads" [queryParams]="{ ver: null }" queryParamsHandling="merge" [class]="now">
+      <ng-container [ngTemplateOutlet]="label" />
+    </a>
+  } @else {
+    <span [class]="now"><ng-container [ngTemplateOutlet]="label" /></span>
+  }
+  <ng-template #label><i></i>WhatsApp {{ text[now] }}</ng-template>
+}

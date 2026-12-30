@@ -19,6 +19,7 @@
     @if (!editing() && pipelines() && organization()?.active) {
       <button class="primary" type="button" (click)="open(null)">Novo funil</button>
     }
+    <app-whatsapp-status [organizationId]="organizationId()" />
   </header>
 
   <div class="list">

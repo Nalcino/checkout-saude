@@ -86,8 +86,12 @@ class AuthService:
         self.db.commit()
 
     def _set_password(self, user: User, password: str) -> None:
-        if user.email.split("@")[0] in password.lower():
+        mailbox = user.email.split("@")[0]
+        # Um e-mail curto, como "li@", apareceria por acaso em quase toda senha.
+        if len(mailbox) >= 4 and mailbox in password.lower():
             raise InvalidError("A senha não pode conter o seu e-mail", "password")
+        if security.is_guessable(password):
+            raise InvalidError("Senha fácil de adivinhar. Use uma frase só sua", "password")
         user.password_hash = security.hash_password(password)
         self.users.delete_invites_of(user.id)
 
@@ -96,7 +100,10 @@ class AuthService:
         email_hash = security.digest(email)
         now = datetime.now(UTC)
         since = now - FAILURE_WINDOW
+        # Sempre nesta ordem. A trava do IP faz as tentativas dele passarem uma por vez:
+        # sem ela, uma rajada com e-mails diferentes passaria antes de o primeiro erro ser contado.
         self.users.lock_login(email_hash)
+        self.users.lock_login(f"ip:{ip}")
         if (
             self.users.count_failures(since, email_hash=email_hash, ip=ip) >= MAX_FAILURES_EMAIL_IP
             or self.users.count_failures(since, ip=ip) >= MAX_FAILURES_IP

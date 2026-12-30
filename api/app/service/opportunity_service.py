@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.model import Opportunity, OpportunityEvent, OpportunityStatus, Role, Stage, Task, User
 from app.model.errors import ConflictError, ForbiddenError, InvalidError, NotFoundError
+from app.model.task import REPLY_SLA
 from app.repository.contact_repository import ContactRepository
 from app.repository.opportunity_repository import (
     Card,
@@ -19,6 +20,10 @@ from app.repository.task_repository import TaskRepository
 from app.service.crm_rules import check_can_change, describe_edit, owner_note, status_after_move
 
 CARDS_PER_STAGE = 50
+# Tarefa criada quando chega uma mensagem de quem já tem uma oportunidade.
+REPLY_TITLE = "Responder no WhatsApp"
+# Tarefa criada junto com a oportunidade aberta pela tela.
+FIRST_CONTACT_TITLE = "Fazer o primeiro contato"
 
 
 @dataclass(frozen=True)
@@ -75,7 +80,10 @@ class OpportunityService:
         title: str,
         value_cents: int | None,
     ) -> Card:
-        """Entra na primeira etapa. Criada por um operador, já fica com ele."""
+        """
+        Entra na primeira etapa, com o prazo do primeiro contato já correndo. Criada por um
+        operador, já fica com ele. Distribuir depois não renova o prazo.
+        """
         if not self.contacts.get(contact_id):
             raise InvalidError("Contato não encontrado", "contact_id")
         first = self.active_stages(pipeline_id)[0]
@@ -93,6 +101,7 @@ class OpportunityService:
         except IntegrityError as error:
             self.db.rollback()
             raise ConflictError("Esta oportunidade já foi enviada", "request_id") from error
+        self.remind(opportunity.id, FIRST_CONTACT_TITLE, opportunity.created_at)
         return self.save(actor, opportunity, "created", to_stage=first.id)
 
     def add(
@@ -212,6 +221,43 @@ class OpportunityService:
 
     def add_note(self, actor: User, opportunity_id: uuid.UUID, text: str) -> Card:
         return self.save(actor, self.locked(actor, opportunity_id), "note", note=text)
+
+    def remind(self, opportunity_id: uuid.UUID, title: str, since: datetime) -> None:
+        """
+        Só o histórico passaria despercebido: a tarefa aparece no card. O prazo conta de quando
+        a pessoa começou a esperar, e insistir não o renova. Sem commit.
+        """
+        now = datetime.now(UTC)
+        if self.tasks.has_automatic(opportunity_id, now + REPLY_SLA):
+            return
+        self.db.add(
+            Task(
+                request_id=uuid.uuid4(),
+                organization_id=self.organization_id,
+                opportunity_id=opportunity_id,
+                title=title,
+                due_at=min(since, now) + REPLY_SLA,
+                created_at=now,
+            )
+        )
+
+    def finish_reply_tasks(self, actor: User | None, opportunity: Opportunity) -> "list[Task]":
+        """
+        Falar com a pessoa conclui o aviso de que ela espera um contato. Sem autor quando a
+        resposta saiu do celular. Sem commit.
+        """
+        actor_id = actor.id if actor else None
+        waiting = self.tasks.automatic(opportunity.id)
+        for task in waiting:
+            task.done_at, task.done_by = datetime.now(UTC), actor_id
+            self.record(opportunity.id, "task_done", actor_id=actor_id, note=task.title)
+        return waiting
+
+    def reopen_reply_tasks(self, actor: User, tasks: "list[Task]") -> None:
+        """A resposta não saiu: a pessoa continua esperando. Sem commit."""
+        for task in tasks:
+            task.done_at = task.done_by = None
+            self.record(task.opportunity_id, "task_undone", actor_id=actor.id, note=task.title)
 
     def _card(self, opportunity_id: uuid.UUID) -> Card:
         card = self.opportunities.card(opportunity_id)

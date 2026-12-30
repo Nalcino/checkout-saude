@@ -15,194 +15,214 @@
     <button class="close" type="button" (click)="store.close()">Fechar</button>
   </header>
 
-  @if (draft(); as saved) {
-    <form class="loss" (submit)="saveEdit($event, title.value, value.value)">
-      <label class="field">
-        Procedimento ou interesse
-        <input #title maxlength="120" autocomplete="off" [value]="saved.title" />
-      </label>
-      <label class="field">
-        Valor em reais (opcional)
-        <input #value inputmode="decimal" maxlength="16" autocomplete="off" [value]="saved.value" />
-      </label>
-      @if (problem()) {
-        <p class="error" role="alert">{{ problem() }}</p>
-      }
-      <button class="primary" type="submit" [disabled]="store.busy()">Salvar</button>
-      <button class="secondary" type="button" (click)="draft.set(null)">Cancelar</button>
-    </form>
-  } @else {
-    <div class="value">
-      {{ card().value_cents === null ? 'Valor a definir' : money(card().value_cents!) }}
-      @if (changeable()) {
-        <button class="close" type="button" (click)="startEditing()">
-          Editar interesse e valor
-        </button>
-      }
-    </div>
-  }
-
-  @if (changeable() && session.staff()) {
-    <label class="field">
-      Responsável
-      <select #owner [disabled]="store.busy()" (change)="assign(owner)">
-        <option value="" [selected]="!card().owner_id">Sem responsável</option>
-        @for (option of owners(); track option.id) {
-          <option [value]="option.id" [selected]="option.id === card().owner_id">
-            {{ option.name }}
-          </option>
-        }
-      </select>
-      @if (!owners().length) {
-        <span class="tip">Vincule um operador a esta clínica em Usuários.</span>
-      }
-    </label>
-  } @else {
-    <div class="fact">
-      <span>Responsável</span> <b>{{ card().owner_name ?? 'Sem responsável' }}</b>
-      @if (changeable()) {
-        @if (card().owner_id) {
-          <button
-            class="close"
-            type="button"
-            [disabled]="store.busy()"
-            (click)="store.setOwner(card(), null)"
-          >
-            Deixar sem responsável
-          </button>
-        } @else {
-          <button
-            class="close"
-            type="button"
-            [disabled]="store.busy()"
-            (click)="store.setOwner(card(), session.user())"
-          >
-            Assumir
-          </button>
-        }
-      }
-    </div>
-  }
-  <p class="fact">
-    <span>Origem</span> <b>{{ card().source ?? 'Cadastro na tela' }}</b>
-  </p>
-  @if (store.contact(); as person) {
-    <div class="fact">
-      @if (person.consent === 'refused') {
-        <p class="error">Pediu para não ser contatado.</p>
-      }
-      <label class="field">
-        Autorizou contato?
-        <select
-          #consent
-          [disabled]="!editable() || store.busy()"
-          (change)="setConsent(consent, person.consent)"
-        >
-          <option value="unknown" [selected]="person.consent === 'unknown'">Não sei</option>
-          <option value="granted" [selected]="person.consent === 'granted'">Sim</option>
-          <option value="refused" [selected]="person.consent === 'refused'">Não</option>
-        </select>
-      </label>
-      @if (person.consent_at) {
-        <span>{{ person.consent_origin }}, {{ person.consent_at | date: 'dd/MM/yyyy' }}</span>
-      }
-    </div>
-  }
-
-  @if (card().status === 'lost') {
-    <p class="note">
-      Perdida em {{ stage()?.name ?? 'uma etapa removida'
-      }}{{ lossReason() ? ', motivo: ' + lossReason() : '' }}.
-    </p>
-  } @else if (card().status === 'won') {
-    <p class="note">Oportunidade ganha.</p>
-  }
-
-  @if (!editable()) {
-    <p class="note">Você pode ver esta oportunidade, mas não alterá-la.</p>
-  } @else if (card().status === 'lost') {
-    <button class="primary" type="button" [disabled]="store.busy()" (click)="store.reopen(card())">
-      Reabrir oportunidade
-    </button>
-  } @else {
-    <label class="field">
-      Etapa
-      <select #select [disabled]="store.busy()" (change)="jump(select)">
-        @for (option of stages(); track option.id) {
-          <option [value]="option.id" [selected]="option.id === card().stage_id">
-            {{ option.name }}
-          </option>
-        }
-      </select>
-    </label>
-    @if (losing()) {
-      <div class="loss">
+  <div class="facts">
+    @if (draft(); as saved) {
+      <form class="loss" (submit)="saveEdit($event, title.value, value.value)">
         <label class="field">
-          Por que foi perdida?
-          <select #why (change)="reason.set(why.value)">
-            <option value="">Escolha o motivo</option>
-            @for (option of store.reasons(); track option.id) {
-              <option [value]="option.id">{{ option.name }}</option>
-            }
+          Procedimento ou interesse
+          <input #title maxlength="120" autocomplete="off" [value]="saved.title" />
+        </label>
+        <label class="field">
+          Valor em reais (opcional)
+          <input
+            #value
+            inputmode="decimal"
+            maxlength="16"
+            autocomplete="off"
+            [value]="saved.value"
+          />
+        </label>
+        @if (problem()) {
+          <p class="error" role="alert">{{ problem() }}</p>
+        }
+        <button class="primary" type="submit" [disabled]="store.busy()">Salvar</button>
+        <button class="secondary" type="button" (click)="draft.set(null)">Cancelar</button>
+      </form>
+    } @else {
+      <div class="value">
+        {{ card().value_cents === null ? 'Valor a definir' : money(card().value_cents!) }}
+        @if (changeable()) {
+          <button class="close" type="button" (click)="startEditing()">
+            Editar interesse e valor
+          </button>
+        }
+      </div>
+    }
+
+    @if (changeable() && session.staff()) {
+      <label class="field">
+        Responsável
+        <select #owner [disabled]="store.busy()" (change)="assign(owner)">
+          <option value="" [selected]="!card().owner_id">Sem responsável</option>
+          @for (option of owners(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === card().owner_id">
+              {{ option.name }}
+            </option>
+          }
+        </select>
+        @if (!owners().length) {
+          <span class="tip">Vincule um operador a esta clínica em Usuários.</span>
+        }
+      </label>
+    } @else {
+      <div class="fact">
+        <span>Responsável</span> <b>{{ card().owner_name ?? 'Sem responsável' }}</b>
+        @if (changeable()) {
+          @if (card().owner_id) {
+            <button
+              class="close"
+              type="button"
+              [disabled]="store.busy()"
+              (click)="store.setOwner(card(), null)"
+            >
+              Deixar sem responsável
+            </button>
+          } @else {
+            <button
+              class="close"
+              type="button"
+              [disabled]="store.busy()"
+              (click)="store.setOwner(card(), session.user())"
+            >
+              Assumir
+            </button>
+          }
+        }
+      </div>
+    }
+    <p class="fact">
+      <span>Origem</span> <b>{{ card().source ?? 'Cadastro na tela' }}</b>
+    </p>
+    @if (store.contact(); as person) {
+      <div class="fact">
+        @if (person.consent === 'refused') {
+          <p class="error">Pediu para não ser contatado.</p>
+        }
+        <label class="field">
+          Autorizou contato?
+          <select
+            #consent
+            [disabled]="!editable() || store.busy()"
+            (change)="setConsent(consent, person.consent)"
+          >
+            <option value="unknown" [selected]="person.consent === 'unknown'">Não sei</option>
+            <option value="granted" [selected]="person.consent === 'granted'">Sim</option>
+            <option value="refused" [selected]="person.consent === 'refused'">Não</option>
           </select>
         </label>
-        <button
-          class="primary danger"
-          type="button"
-          [disabled]="!reason() || store.busy()"
-          (click)="lose()"
-        >
-          Confirmar perda
-        </button>
-        <button class="secondary" type="button" (click)="losing.set(false); reason.set('')">
-          Cancelar
-        </button>
+        @if (person.consent_at) {
+          <span>{{ person.consent_origin }}, {{ person.consent_at | date: 'dd/MM/yyyy' }}</span>
+        }
       </div>
-    } @else if (card().status === 'open') {
-      @if (next(); as target) {
-        <button
-          class="primary"
-          type="button"
-          [disabled]="store.busy()"
-          (click)="store.move(card(), target.id)"
-        >
-          Mover para {{ target.name }}
+    }
+
+    @if (card().status === 'lost') {
+      <p class="note">
+        Perdida em {{ stage()?.name ?? 'uma etapa removida'
+        }}{{ lossReason() ? ', motivo: ' + lossReason() : '' }}.
+      </p>
+    } @else if (card().status === 'won') {
+      <p class="note">Oportunidade ganha.</p>
+    }
+
+    @if (!editable()) {
+      <p class="note">Você pode ver esta oportunidade, mas não alterá-la.</p>
+    } @else if (card().status === 'lost') {
+      <button
+        class="primary"
+        type="button"
+        [disabled]="store.busy()"
+        (click)="store.reopen(card())"
+      >
+        Reabrir oportunidade
+      </button>
+    } @else {
+      <label class="field">
+        Etapa
+        <select #select [disabled]="store.busy()" (change)="jump(select)">
+          @for (option of stages(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === card().stage_id">
+              {{ option.name }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (losing()) {
+        <div class="loss">
+          <label class="field">
+            Por que foi perdida?
+            <select #why (change)="reason.set(why.value)">
+              <option value="">Escolha o motivo</option>
+              @for (option of store.reasons(); track option.id) {
+                <option [value]="option.id">{{ option.name }}</option>
+              }
+            </select>
+          </label>
+          <button
+            class="primary danger"
+            type="button"
+            [disabled]="!reason() || store.busy()"
+            (click)="lose()"
+          >
+            Confirmar perda
+          </button>
+          <button class="secondary" type="button" (click)="losing.set(false); reason.set('')">
+            Cancelar
+          </button>
+        </div>
+      } @else if (card().status === 'open') {
+        @if (next(); as target) {
+          <button
+            class="primary"
+            type="button"
+            [disabled]="store.busy()"
+            (click)="store.move(card(), target.id)"
+          >
+            Mover para {{ target.name }}
+          </button>
+        }
+        <button class="secondary danger" type="button" (click)="losing.set(true)">
+          Marcar como perdida
         </button>
       }
-      <button class="secondary danger" type="button" (click)="losing.set(true)">
-        Marcar como perdida
-      </button>
     }
-  }
 
-  @if (card().status !== 'lost') {
-    <app-card-tasks [card]="card()" [editable]="editable()" />
-  }
-
-  <section>
-    <h3>Histórico</h3>
-    @if (editable()) {
-      <form (submit)="saveNote($event, note)">
-        <label class="field">
-          Nova anotação (a clínica também vê)
-          <textarea #note rows="2" maxlength="2000"></textarea>
-        </label>
-        <button class="secondary" type="submit" [disabled]="store.busy()">Salvar anotação</button>
-      </form>
+    @if (card().status !== 'lost') {
+      <app-card-tasks [card]="card()" [editable]="editable()" />
     }
-    <ol>
-      @for (event of store.selected()!.history; track $index) {
-        <li>
-          <b>{{ describe(event) }}</b>
-          @if (event.note) {
-            <p class="written">{{ event.note }}</p>
-          }
-          <span
-            >{{ event.actor_name ?? 'Entrada automática' }},
-            {{ event.at | date: 'dd/MM/yyyy HH:mm' }}</span
-          >
-        </li>
+  </div>
+
+  <div class="talk">
+    <!-- A clínica não lê as conversas; a API também recusa. -->
+    @if (session.user()?.role !== 'client') {
+      <app-card-chat [card]="card()" [editable]="editable()" />
+    }
+
+    <section>
+      <h3>Histórico</h3>
+      @if (editable()) {
+        <form (submit)="saveNote($event, note)">
+          <label class="field">
+            Nova anotação (a clínica também vê)
+            <textarea #note rows="2" maxlength="2000"></textarea>
+          </label>
+          <button class="secondary" type="submit" [disabled]="store.busy()">Salvar anotação</button>
+        </form>
       }
-    </ol>
-  </section>
+      <ol>
+        @for (event of store.selected()!.history; track $index) {
+          <li>
+            <b>{{ describe(event) }}</b>
+            @if (event.note) {
+              <p class="written">{{ event.note }}</p>
+            }
+            <span
+              >{{ event.actor_name ?? 'Entrada automática' }},
+              {{ event.at | date: 'dd/MM/yyyy HH:mm' }}</span
+            >
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
 </aside>

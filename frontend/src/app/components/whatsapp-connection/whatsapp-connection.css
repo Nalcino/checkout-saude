@@ -1,0 +1,39 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+  max-width: 880px;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.box {
+  width: 100%;
+  padding: 18px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.warning {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--board);
+}
+
+img {
+  align-self: start;
+}
+
+p[role='status']:empty {
+  display: none;
+}

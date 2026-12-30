@@ -18,6 +18,7 @@ from app.controller.schemas import (
     TaskOut,
 )
 from app.model import OpportunityStatus
+from app.repository.message_repository import MessageRepository
 from app.service.opportunity_service import OpportunityService
 
 router = APIRouter(prefix="/organizations/{organization_id}", tags=["Oportunidades"])
@@ -68,6 +69,7 @@ def get_opportunity(
         opportunity=OpportunityOut.of(card),
         history=[EventOut.model_validate(e) for e in history],
         tasks=[TaskOut.model_validate(t) for t in tasks],
+        has_messages=MessageRepository(db, organization).any(card.opportunity.contact_id),
     )
 
 

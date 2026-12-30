@@ -1,0 +1,83 @@
+:host,
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:host {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+h3 {
+  font-size: 16px;
+}
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  padding: 12px;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: var(--board);
+}
+
+.message {
+  align-self: start;
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.message p {
+  white-space: pre-line;
+}
+
+.message span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ours {
+  align-self: end;
+  background: var(--won);
+}
+
+.failed {
+  outline: 1px solid var(--danger);
+}
+
+.failed span {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.kind {
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.older {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+}
+
+.none {
+  color: var(--muted);
+}
+
+.blocked {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--board);
+}

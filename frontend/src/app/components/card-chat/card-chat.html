@@ -1,0 +1,55 @@
+<h3>WhatsApp</h3>
+@if (!opened()) {
+  <button class="secondary" type="button" (click)="opened.set(true)">Abrir conversa</button>
+} @else {
+  @if (conversation(); as talk) {
+    @if (talk.messages.length) {
+      <div #log class="log" role="log" aria-label="Mensagens" tabindex="0">
+        @if (talk.more && limit() < 1000) {
+          <button class="older" type="button" (click)="more()">Ver mensagens anteriores</button>
+        }
+        @for (message of talk.messages; track message.id) {
+          <div
+            class="message"
+            [class.ours]="message.direction === 'out'"
+            [class.failed]="message.status === 'failed'"
+          >
+            @if (label(message); as kind) {
+              <p class="kind">{{ kind }}</p>
+            }
+            @if (message.body) {
+              <p>{{ message.body }}</p>
+            }
+            <span>{{ describe(message) }}</span>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="none">Nenhuma mensagem ainda.</p>
+    }
+    @if (talk.blocked) {
+      <p class="blocked">{{ talk.blocked }}.</p>
+    } @else if (editable()) {
+      <form (submit)="send($event)">
+        <label class="field">
+          Mensagem
+          <textarea
+            #field
+            rows="3"
+            maxlength="4000"
+            [value]="text()"
+            (input)="text.set(field.value)"
+          ></textarea>
+        </label>
+        <button class="primary" type="submit" [disabled]="store.busy() || !text().trim()">
+          {{ store.busy() ? 'Enviando…' : 'Enviar pelo WhatsApp' }}
+        </button>
+      </form>
+    }
+  } @else if (!error()) {
+    <p class="none">Carregando…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+}

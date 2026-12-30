@@ -108,6 +108,35 @@ export interface LeadSource {
   owner_ids: string[];
 }
 
+/** O número de WhatsApp da clínica. */
+export interface WhatsApp {
+  state: 'off' | 'disconnected' | 'waiting' | 'connected' | 'unlicensed' | 'unavailable';
+  /** Com o código do país. */
+  phone: string | null;
+  /** Vazio se a clínica nunca conectou. */
+  source: LeadSource | null;
+  unidentified: number;
+}
+
+export interface Message {
+  id: string;
+  direction: 'in' | 'out';
+  kind: 'text' | 'image' | 'audio' | 'video' | 'document' | 'other';
+  body: string | null;
+  /** Só no que a clínica enviou. */
+  status: 'sending' | 'sent' | 'delivered' | 'read' | 'failed' | null;
+  at: string;
+  /** Vazio se foi enviada pelo celular. */
+  sender_name: string | null;
+}
+
+export interface Conversation {
+  messages: Message[];
+  more: boolean;
+  /** Por que não se pode escrever. */
+  blocked: string | null;
+}
+
 export interface Contact {
   id: string;
   name: string;
@@ -124,6 +153,8 @@ export interface Task {
   title: string;
   due_at: string;
   done_at: string | null;
+  /** Prazo de resposta a quem procurou a clínica. Vazio nas tarefas criadas por alguém. */
+  sla_minutes: number | null;
 }
 
 /** Tarefa na lista, com o que identifica a oportunidade. */
@@ -172,6 +203,8 @@ export interface OpportunityDetail {
   history: OpportunityEvent[];
   /** Só as pendentes, da que vence primeiro à última. */
   tasks: Task[];
+  /** Já há conversa de WhatsApp com este contato. */
+  has_messages: boolean;
 }
 
 export interface Column {

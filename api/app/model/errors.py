@@ -30,5 +30,11 @@ class ConflictError(AppError):
     status = 409
 
 
+class UnavailableError(AppError):
+    """Um serviço externo não respondeu ou recusou o pedido."""
+
+    status = 503
+
+
 class TooManyAttemptsError(AppError):
     status = 429

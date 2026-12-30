@@ -1,4 +1,4 @@
-import { OpportunityEvent, Role } from '../models/crm.model';
+import { OpportunityEvent, Role, Task } from '../models/crm.model';
 
 export const ROLES: Record<Role, string> = {
   superadmin: 'Superadministração',
@@ -105,6 +105,47 @@ export function due(iso: string, now: number): string {
       year: sameYear ? undefined : 'numeric',
     });
   return `${day}, ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+const MINUTE = 60_000;
+
+function duration(ms: number): string {
+  const minutes = Math.floor(ms / MINUTE);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 dia' : `${days} dias`;
+}
+
+export interface Urgency {
+  level: 'plain' | 'ok' | 'warn' | 'late';
+  text: string;
+  /** Quanto do prazo de resposta já passou, de 0 a 100. Vazio nas tarefas comuns. */
+  spent: number | null;
+}
+
+/** Prazo de resposta: verde na primeira metade, amarelo na segunda, vermelho depois de vencer. */
+export function urgency(task: Pick<Task, 'due_at' | 'sla_minutes'>, now: number): Urgency {
+  const left = new Date(task.due_at).getTime() - now;
+  const sla = (task.sla_minutes ?? 0) * MINUTE;
+  // Remarcada para depois do prazo, vira uma tarefa comum. A folga cobre um relógio atrasado.
+  if (!sla || left > sla + 2 * MINUTE) {
+    const text = due(task.due_at, now);
+    return left < 0
+      ? { level: 'late', text: `Atrasada: ${text}`, spent: null }
+      : { level: 'plain', text, spent: null };
+  }
+  if (left <= 0) {
+    const text = left > -MINUTE ? 'Prazo acabou agora' : `Prazo estourado há ${duration(-left)}`;
+    return { level: 'late', text, spent: 100 };
+  }
+  const minutes = Math.min(Math.ceil(left / MINUTE), sla / MINUTE);
+  return {
+    level: left <= sla / 2 ? 'warn' : 'ok',
+    text: minutes === 1 ? 'Falta 1 min' : `Faltam ${minutes} min`,
+    spent: Math.max(0, 100 - (left / sla) * 100),
+  };
 }
 
 /** Formato do campo datetime-local, no fuso de quem está usando. */

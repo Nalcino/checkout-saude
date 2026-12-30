@@ -16,6 +16,7 @@ import { Organization, Pipeline, StageDraft } from '../../models/crm.model';
 import { Action } from '../../services/action';
 import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
+import { WhatsAppStatus } from '../../components/whatsapp-status/whatsapp-status';
 import { normalize } from '../../services/format';
 
 const MAX_STAGES = 30;
@@ -28,7 +29,7 @@ interface Row extends StageDraft {
 /** Funis e etapas de cada clínica. */
 @Component({
   selector: 'app-pipelines-page',
-  imports: [MainNav],
+  imports: [MainNav, WhatsAppStatus],
   templateUrl: './pipelines-page.html',
   styleUrls: ['../shell.css', '../management.css', './pipelines-page.css'],
 })
