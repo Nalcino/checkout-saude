@@ -68,6 +68,7 @@ Além disso, as chaves estrangeiras incluem `organization_id`. O banco recusa, p
 - **Passado o horário, só resta dizer se a pessoa foi.** Remarcar ou desmarcar esconderia uma falta. Presença e falta podem ser corrigidas entre si.
 - Ao mudar uma consulta, a tela informa o horário que mostrava (`seen_at`). Se outra pessoa já remarcou, a API responde `409`.
 - Perder a oportunidade desmarca a consulta. Profissionais não são contas: não entram no sistema.
+- **O Google Agenda do profissional é opcional.** Conectado, os horários ocupados nele recusam a marcação, e as consultas aparecem na conta dele. Detalhes em [google-agenda.md](google-agenda.md).
 
 ## Entrada de leads
 
@@ -124,6 +125,7 @@ Authorization: Bearer CÓDIGO
 | Adivinhar senhas | Bloqueio por 15 minutos: 5 erros por e-mail e IP, 30 por IP, 50 por e-mail. Resposta igual para e-mail inexistente. Mínimo de 12 caracteres, sem as combinações mais comuns. |
 | Alguém ler ou enviar mensagens pelo WhatsApp da clínica | Evolution em rede separada, com chave própria. Conversas cifradas e fora do alcance de outras clínicas. Detalhes em [whatsapp.md](whatsapp.md). |
 | Criar leads falsos pela entrada da Meta | Só vale o aviso assinado com o segredo do aplicativo, e cada página pertence a uma clínica. Detalhes em [meta-lead-ads.md](meta-lead-ads.md). |
+| Usar a agenda Google de um profissional | Permissões mínimas, autorização cifrada, link de uso único e volta presa ao navegador que começou. Detalhes em [google-agenda.md](google-agenda.md). |
 | Derrubar a API com uma rajada de logins | Cada IP é atendido uma tentativa por vez, e só 3 senhas são calculadas ao mesmo tempo. Cada cálculo ocupa 64 MB. |
 | Roubo de sessão | Cookie `HttpOnly`, `Secure` e `SameSite=Strict`. Expira com 1 h sem uso ou 12 h no total. |
 | Ação forjada por outro site (CSRF) | Cabeçalho obrigatório que outro site não consegue enviar, além do `SameSite`. |

@@ -1,0 +1,38 @@
+.access > div {
+  width: min(480px, 100%);
+}
+
+.box,
+.access form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.box {
+  padding: 32px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.access form {
+  padding: 0;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.tip {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+[role='status']:empty {
+  display: none;
+}

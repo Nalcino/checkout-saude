@@ -1,13 +1,13 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AgendaItem, Role } from '../../models/crm.model';
-import { failure, settle, setUp, visit } from '../../testing';
+import { AgendaItem, Busy, Role } from '../../models/crm.model';
+import { failure, google, settle, setUp, visit } from '../../testing';
 import { AgendaPage } from './agenda-page';
 
 const ORG = '/api/organizations/a';
 const PEOPLE = [
-  { id: 'd1', name: 'Dra. Helena', active: true },
-  { id: 'd2', name: 'Dr. Caio', active: true },
+  { id: 'd1', name: 'Dra. Helena', active: true, google: 'off', google_calendar: null },
+  { id: 'd2', name: 'Dr. Caio', active: true, google: 'connected', google_calendar: 'Caio' },
 ];
 const at = (day: number, hour: number) => new Date(2027, 0, day, hour).toISOString();
 
@@ -23,8 +23,9 @@ describe('AgendaPage', () => {
 
   const agenda = () => http.expectOne((r) => r.url.startsWith(`${ORG}/appointments?`));
 
-  async function start(items: AgendaItem[], role: Role = 'manager') {
+  async function start(items: AgendaItem[], role: Role = 'manager', busy: Partial<Busy> = {}) {
     http = setUp(role);
+    Object.assign(google, busy);
     fixture = TestBed.createComponent(AgendaPage);
     fixture.componentRef.setInput('dia', '2027-01-06');
     fixture.componentRef.setInput('modo', 'semana');
@@ -133,5 +134,77 @@ describe('AgendaPage', () => {
     await start([visit({ starts_at: at(4, 9) })], 'operator');
     expect(links().length).toBe(1);
     expect(button('Profissionais')).toBeUndefined();
+  });
+
+  it('mostra os horários ocupados no Google entre as consultas', async () => {
+    const block = (starts_at: string, ends_at: string) => ({
+      professional_id: 'd2',
+      starts_at,
+      ends_at,
+    });
+    const periods = [block(at(4, 8), at(4, 9)), block(at(5, 22), at(7, 0))];
+    await start(
+      [visit({ starts_at: at(4, 7) }), visit({ id: 'v2', starts_at: at(4, 10) })],
+      'operator',
+      {
+        periods,
+      },
+    );
+    const days = [...page.querySelectorAll('.days section')];
+    const text = (day: number) =>
+      [...days[day].querySelectorAll('a > time, .busy > b')].map((e) => e.textContent!.trim());
+    expect(text(0)).toEqual(['07:00 às 07:30', '08:00 às 09:00', '10:00 às 10:30']);
+    // Um compromisso longo aparece em cada dia que ocupa.
+    expect([text(1), text(2), text(3)]).toEqual([['22:00 às 00:00'], ['Dia todo'], []]);
+    expect(days[0].querySelector('.busy')!.textContent).toContain('Dr. Caio');
+
+    const who = page.querySelector<HTMLSelectElement>('[aria-label=Profissional]')!;
+    who.value = 'd1';
+    who.dispatchEvent(new Event('change'));
+    await render();
+    expect(page.querySelectorAll('.busy').length).toBe(0);
+  });
+
+  it('avisa quando não conseguiu consultar o Google', async () => {
+    await start([], 'operator', { unknown: ['d2'] });
+    expect(page.querySelector('footer')!.textContent).toContain('Google Agenda de Dr. Caio');
+  });
+
+  const people = () => http.expectOne({ url: `${ORG}/professionals`, method: 'GET' });
+
+  it('gera o link para o profissional conectar', async () => {
+    await start([]);
+    await click('Profissionais');
+    await click('Conectar Google Agenda de Dra. Helena');
+    http
+      .expectOne({ url: `${ORG}/professionals/d1/google`, method: 'POST' })
+      .flush({ token: 'codigo', valid_hours: 72 });
+    await settle();
+    people().flush([{ ...PEOPLE[0], google: 'waiting' }, PEOPLE[1]]);
+    await render();
+    const url = `${location.origin}/conectar-agenda#codigo`;
+    expect(page.querySelector<HTMLInputElement>('.note input')!.value).toBe(url);
+    expect(page.querySelector<HTMLAnchorElement>('.note a')!.href).toBe(url);
+    expect(button('Gerar novo link do Google de Dra. Helena')).toBeDefined();
+  });
+
+  it('desconecta só depois de confirmar', async () => {
+    const period = { professional_id: 'd2', starts_at: at(4, 8), ends_at: at(4, 9) };
+    await start([], 'manager', { periods: [period] });
+    await click('Profissionais');
+    expect(page.querySelector('app-professionals')!.textContent).toContain('conectado: Caio');
+    expect(page.querySelectorAll('.busy').length).toBe(1);
+    google.periods = [];
+    await click('Desconectar o Google Agenda de Dr. Caio');
+    await click('Confirmar');
+    http
+      .expectOne({ url: `${ORG}/professionals/d2/google`, method: 'DELETE' })
+      .flush(null, { status: 204, statusText: 'Ok' });
+    await settle();
+    people().flush([PEOPLE[0], { ...PEOPLE[1], google: 'broken' }]);
+    await render();
+    expect(page.querySelectorAll('.busy').length).toBe(0);
+    expect(page.querySelector('footer')!.textContent).toContain('Dr. Caio');
+    expect(button('Reconectar Google Agenda de Dr. Caio')).toBeDefined();
   });
 });

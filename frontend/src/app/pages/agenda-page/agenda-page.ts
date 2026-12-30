@@ -3,13 +3,15 @@ import { Router, RouterLink } from '@angular/router';
 import { MainNav } from '../../components/main-nav/main-nav';
 import { Professionals } from '../../components/professionals/professionals';
 import { WhatsAppStatus } from '../../components/whatsapp-status/whatsapp-status';
-import { AgendaItem, Organization, Professional } from '../../models/crm.model';
-import { addDays, dayKey, parseDay, startOfDay, startOfWeek } from '../../services/agenda';
+import { AgendaItem, Busy, Organization, Professional } from '../../models/crm.model';
+import { addDays, dayKey, parseDay, startOfDay, startOfWeek, within } from '../../services/agenda';
 import { toApiError } from '../../services/api-error';
 import { CrmApi } from '../../services/crm-api';
 import { APPOINTMENT, clock, isLate, weekday } from '../../services/format';
 import { poll } from '../../services/poll';
 import { Session } from '../../services/session';
+
+const NOTHING: Busy = { periods: [], unknown: [] };
 
 /** As consultas marcadas da clínica, por dia ou semana. Marcar e mudar é pelo card. */
 @Component({
@@ -42,6 +44,8 @@ export class AgendaPage implements OnInit {
   protected readonly day = signal(startOfDay(new Date()));
   protected readonly daily = signal(false);
   protected readonly items = signal<AgendaItem[] | null>(null);
+  /** Compromissos no Google dos profissionais conectados. */
+  private readonly busy = signal(NOTHING);
   protected readonly managing = signal(false);
   protected readonly now = signal(Date.now());
   protected readonly error = signal('');
@@ -59,9 +63,26 @@ export class AgendaPage implements OnInit {
       const date = addDays(this.start(), index);
       const key = dayKey(date);
       const items = shown.filter((a) => dayKey(new Date(a.starts_at)) === key);
-      return { key, name: weekday(date.toISOString()), today: key === today, items };
+      const entries = [
+        ...items.map((item) => ({ id: item.id, at: item.starts_at, item, busy: null })),
+        ...this.busy().periods.flatMap((period, order) => {
+          const who = this.professionals().find((p) => p.id === period.professional_id);
+          const hidden = this.professional() && this.professional() !== period.professional_id;
+          const part = hidden ? null : within(period, date);
+          const busy = part && { ...part, name: who?.name ?? '' };
+          return busy ? [{ id: `google-${order}`, at: busy.from, item: null, busy }] : [];
+        }),
+      ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      return { key, name: weekday(date.toISOString()), today: key === today, entries };
     });
   });
+  /** De quem a tela pode estar mostrando como livre um horário ocupado. */
+  protected readonly unknown = computed(() =>
+    this.professionals()
+      .filter((p) => p.active && (p.google === 'broken' || this.busy().unknown.includes(p.id)))
+      .map((p) => p.name)
+      .join(', '),
+  );
 
   constructor() {
     poll(() => this.load(), 30_000);
@@ -107,7 +128,14 @@ export class AgendaPage implements OnInit {
     return open && isLate(item.starts_at, this.now());
   }
 
-  protected async loadProfessionals(): Promise<void> {
+  /** Conectar ou desconectar o Google também muda os horários ocupados. */
+  protected refreshPeople(): void {
+    void this.loadProfessionals();
+    const start = this.start();
+    void this.loadBusy(this.organizationId(), start, addDays(start, this.length()), this.version);
+  }
+
+  private async loadProfessionals(): Promise<void> {
     const org = this.organizationId();
     try {
       const list = await this.api.professionals(org);
@@ -119,6 +147,7 @@ export class AgendaPage implements OnInit {
 
   private async show(): Promise<void> {
     this.items.set(null);
+    this.busy.set(NOTHING);
     this.remember();
     await this.load();
   }
@@ -128,8 +157,10 @@ export class AgendaPage implements OnInit {
     if (!org) return;
     const version = ++this.version;
     const start = this.start();
+    const end = addDays(start, this.length());
+    void this.loadBusy(org, start, end, version);
     try {
-      const items = await this.api.agenda(org, start, addDays(start, this.length()));
+      const items = await this.api.agenda(org, start, end);
       if (version !== this.version) return;
       this.items.set(items);
       this.now.set(Date.now());
@@ -137,6 +168,18 @@ export class AgendaPage implements OnInit {
     } catch (error) {
       if (version === this.version) this.error.set(toApiError(error).message);
     }
+  }
+
+  /** À parte: o Google lento ou fora do ar não atrasa as consultas. */
+  private async loadBusy(org: string, start: Date, end: Date, version: number): Promise<void> {
+    let busy: Busy;
+    try {
+      busy = await this.api.busy(org, start, end);
+    } catch {
+      const connected = this.professionals().filter((p) => p.google === 'connected');
+      busy = { periods: this.busy().periods, unknown: connected.map((p) => p.id) };
+    }
+    if (version === this.version) this.busy.set(busy);
   }
 
   private remember(): void {

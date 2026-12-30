@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
-import { AgendaItem, Appointment, Opportunity, Professional } from '../../models/crm.model';
-import { addDays, startOfDay } from '../../services/agenda';
+import { AgendaItem, Appointment, Busy, Opportunity, Professional } from '../../models/crm.model';
+import { addDays, startOfDay, within } from '../../services/agenda';
 import { toApiError } from '../../services/api-error';
 import { BoardStore } from '../../services/board-store';
 import { CrmApi } from '../../services/crm-api';
 import { APPOINTMENT, clock, isLate, toLocalInput, weekday } from '../../services/format';
 
 const MINUTES = [15, 20, 30, 40, 45, 60, 90, 120];
+
+const addMinutes = (iso: string, minutes: number) =>
+  new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 
 /** Um formulário aberto: consulta nova ou a marcada, em mudança de horário. */
 interface Draft {
@@ -49,7 +52,7 @@ export class CardAppointment {
 
   protected readonly error = signal('');
   protected readonly professionals = signal<Professional[] | null>(null);
-  protected readonly busy = signal<AgendaItem[]>([]);
+  protected readonly busy = signal<{ from: string; to: string; whole: boolean }[]>([]);
   protected readonly canceling = linkedSignal({ source: this.cardId, computation: () => false });
   protected readonly draft = linkedSignal<string, Draft | null>({
     source: this.cardId,
@@ -98,12 +101,21 @@ export class CardAppointment {
     if (!professional || !(day.getFullYear() > 2020 && day.getFullYear() < 2099)) return;
     const own = this.draft()?.appointment?.id;
     try {
-      const found = await this.api.agenda(this.store.organizationId(), day, addDays(day, 1));
+      const org = this.store.organizationId();
+      const nothing: Busy = { periods: [], unknown: [] };
+      const [found, google] = await Promise.all([
+        this.api.agenda(org, day, addDays(day, 1)),
+        this.api.busy(org, day, addDays(day, 1)).catch(() => nothing),
+      ]);
       if (version !== this.version) return;
+      const booked = found
+        .filter((a) => a.id !== own && a.status !== 'missed')
+        .map((a) => ({ ...a, ends_at: addMinutes(a.starts_at, a.minutes) }));
       this.busy.set(
-        found.filter(
-          (a) => a.professional_id === professional && a.id !== own && a.status !== 'missed',
-        ),
+        [...booked, ...google.periods]
+          .filter((p) => p.professional_id === professional)
+          .flatMap((p) => within(p, day) ?? [])
+          .sort((a, b) => Date.parse(a.from) - Date.parse(b.from)),
       );
     } catch {
       // Só uma ajuda: sem ela, ainda dá para marcar.

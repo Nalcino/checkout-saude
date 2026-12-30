@@ -43,6 +43,67 @@
             {{ item.active ? 'Desativar' : 'Reativar' }}
           </button>
         </div>
+        @if (item.google) {
+          @if (item.google === 'connected') {
+            <span>Google Agenda conectado: {{ item.google_calendar }}</span>
+          } @else if (item.google === 'broken') {
+            <span class="broken">O Google encerrou a autorização. Conecte de novo.</span>
+          } @else if (item.google === 'waiting' && link()?.id !== item.id) {
+            <span>Aguardando autorizar no Google</span>
+          }
+          @if (link()?.id === item.id && item.google !== 'connected') {
+            <div class="note">
+              <a class="primary" [href]="link()!.url" target="_blank" rel="noopener"
+                >Entrar no Google agora</a
+              >
+              <label class="field">
+                Ou envie este link a {{ item.name }}
+                <input #url readonly [value]="link()!.url" (focus)="url.select()" />
+              </label>
+              <button class="secondary" type="button" (click)="copy(url)">Copiar link</button>
+              <p class="tip">
+                Envie só a essa pessoa: quem abrir conecta a própria agenda. Funciona uma vez e vale
+                por {{ link()!.hours }} horas.
+              </p>
+            </div>
+          }
+          @if (leaving() === item.id) {
+            <p>O CRM deixa de ver os horários ocupados. O que já está na agenda ANX continua lá.</p>
+          }
+          <div class="actions">
+            @if (leaving() === item.id) {
+              <button
+                class="danger"
+                type="button"
+                [disabled]="action.busy()"
+                (click)="disconnect(item)"
+              >
+                Confirmar
+              </button>
+              <button type="button" (click)="leaving.set('')">Voltar</button>
+            } @else {
+              @if (item.active && item.google !== 'connected') {
+                <button
+                  type="button"
+                  [attr.aria-label]="connectLabel(item) + ' de ' + item.name"
+                  [disabled]="action.busy()"
+                  (click)="askLink(item)"
+                >
+                  {{ connectLabel(item) }}
+                </button>
+              }
+              @if (item.google === 'connected' || item.google === 'broken') {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Desconectar o Google Agenda de ' + item.name"
+                  (click)="leaving.set(item.id)"
+                >
+                  Desconectar
+                </button>
+              }
+            }
+          </div>
+        }
       </li>
     }
   </ol>

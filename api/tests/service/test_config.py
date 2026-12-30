@@ -50,3 +50,23 @@ def test_meta_is_all_or_nothing_and_requires_strong_secrets():
         with pytest.raises(ValidationError) as error:
             make(**full | change)
         assert "curto-demais" not in str(error.value)
+
+
+def test_google_is_all_or_nothing_and_requires_https():
+    full = {
+        "google_client_id": "1",
+        "google_client_secret": "segredo-do-google",
+        "public_url": "https://crm.exemplo.com",
+    }
+    assert not make().google_enabled
+    assert make(**full).google_enabled
+    bad = (
+        {"google_client_secret": ""},
+        {"google_api_url": "http://google"},
+        {"public_url": "http://crm.exemplo.com"},
+        {"public_url": "https://crm.exemplo.com/"},
+    )
+    for change in bad:
+        with pytest.raises(ValidationError) as error:
+            make(**full | change)
+        assert "segredo-do-google" not in str(error.value)

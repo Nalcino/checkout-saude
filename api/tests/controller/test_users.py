@@ -84,7 +84,9 @@ def test_nobody_deactivates_the_own_account(world):
 
 
 def test_every_route_requires_login_except_the_known_public_ones(app, client):
-    public = {"/health", "/auth/login", "/auth/accept-invite"}
+    # As do Google são de quem recebeu o link, e conferem o código ou o cookie da ida.
+    google = {f"/google/{step}" for step in ("invitation", "start", "finish", "calendar")}
+    public = {"/health", "/auth/login", "/auth/accept-invite"} | google
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         if path in public:
@@ -93,7 +95,7 @@ def test_every_route_requires_login_except_the_known_public_ones(app, client):
         for method in methods:
             assert client.request(method.upper(), real).status_code == 401, (method, path)
             checked += 1
-    assert checked == 70
+    assert checked == 73
 
 
 def test_invite_is_pending_until_accepted(world, client):

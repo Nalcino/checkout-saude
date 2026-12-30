@@ -16,6 +16,9 @@ export class Professionals {
   readonly changed = output<void>();
   readonly closed = output<void>();
   protected readonly action = new Action();
+  protected readonly link = signal<{ id: string; url: string; hours: number } | null>(null);
+  /** De quem se está confirmando a desconexão. */
+  protected readonly leaving = signal('');
   protected readonly editing = signal<Professional | null>(null);
 
   protected edit(item: Professional | null): void {
@@ -41,6 +44,42 @@ export class Professionals {
       field.value = '';
       this.editing.set(null);
     }
+  }
+
+  protected connectLabel(item: Professional): string {
+    if (item.google === 'broken') return 'Reconectar Google Agenda';
+    return item.google === 'waiting' ? 'Gerar novo link do Google' : 'Conectar Google Agenda';
+  }
+
+  protected askLink(item: Professional): Promise<boolean> {
+    this.link.set(null);
+    return this.change(async (org) => {
+      const { token, valid_hours } = await this.api.googleLink(org, item.id);
+      // Depois do #: o navegador não envia esta parte, então o código não chega aos logs.
+      const url = `${location.origin}/conectar-agenda#${token}`;
+      this.link.set({ id: item.id, url, hours: valid_hours });
+      return '';
+    });
+  }
+
+  protected async copy(field: HTMLInputElement): Promise<void> {
+    this.action.clear();
+    try {
+      await navigator.clipboard.writeText(field.value);
+      this.action.status.set('Link copiado.');
+    } catch {
+      field.select();
+      this.action.status.set('O link está selecionado. Copie com o teclado.');
+    }
+  }
+
+  protected async disconnect(item: Professional): Promise<void> {
+    await this.change(async (org) => {
+      await this.api.disconnectGoogle(org, item.id);
+      this.link.set(null);
+      return `Google Agenda de ${item.name} desconectado.`;
+    });
+    this.leaving.set('');
   }
 
   protected setActive(item: Professional, active: boolean): Promise<boolean> {

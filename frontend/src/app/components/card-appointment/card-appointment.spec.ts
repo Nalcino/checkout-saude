@@ -3,7 +3,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AgendaItem, Role } from '../../models/crm.model';
 import { BoardPage } from '../../pages/board-page/board-page';
 import { toLocalInput } from '../../services/format';
-import { card, failure, serveBoard, serveRefresh, settle, setUp, visit } from '../../testing';
+import {
+  card,
+  failure,
+  google,
+  serveBoard,
+  serveRefresh,
+  settle,
+  setUp,
+  visit,
+} from '../../testing';
 
 const ORG = '/api/organizations/a';
 const HELENA = { id: 'd1', name: 'Dra. Helena', active: true };
@@ -81,13 +90,19 @@ describe('CardAppointment', () => {
     const nine = new Date();
     nine.setDate(nine.getDate() + 1);
     nine.setHours(9, 0, 0, 0);
+    // O compromisso do Google entra na mesma lista, e o de outro profissional não.
+    const hour = (h: number) => new Date(new Date(nine).setHours(h)).toISOString();
+    google.periods = [
+      { professional_id: 'd1', starts_at: hour(7), ends_at: hour(8) },
+      { professional_id: 'd2', starts_at: hour(12), ends_at: hour(13) },
+    ];
     await set('select', 'd1');
     agenda().flush([
       visit({ id: 'v9', starts_at: nine.toISOString() }),
       visit({ id: 'v8', professional_id: 'd2', starts_at: nine.toISOString(), minutes: 60 }),
     ]);
     await render();
-    expect(text()).toContain('Ocupado neste dia: 09:00 às 09:30.');
+    expect(text()).toContain('Ocupado neste dia: 07:00 às 08:00, 09:00 às 09:30.');
 
     nine.setHours(10);
     await set('input', toLocalInput(nine));

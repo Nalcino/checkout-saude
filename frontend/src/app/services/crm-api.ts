@@ -5,6 +5,9 @@ import {
   Account,
   AgendaItem,
   Appointment,
+  Busy,
+  GoogleCalendar,
+  GoogleInvitation,
   Column,
   Consent,
   Conversation,
@@ -179,6 +182,29 @@ export class CrmApi {
     this.post<Professional>(`/organizations/${org}/professionals`, { name });
   editProfessional = (org: string, id: string, name: string, active: boolean) =>
     this.put<Professional>(`/organizations/${org}/professionals/${id}`, { name, active });
+  /** O código vai em um link para o profissional, e só aparece uma vez. */
+  googleLink = (org: string, professional: string) =>
+    this.post<{ token: string; valid_hours: number }>(
+      `/organizations/${org}/professionals/${professional}/google`,
+      {},
+    );
+  disconnectGoogle = (org: string, professional: string) =>
+    firstValueFrom(
+      this.http.delete<void>(`/api/organizations/${org}/professionals/${professional}/google`),
+    );
+  busy = (org: string, start: Date, end: Date) =>
+    this.get<Busy>(
+      `/organizations/${org}/busy?start=${start.toISOString()}&end=${end.toISOString()}`,
+    );
+
+  // Sem conta: valem o código do link e, na volta, o cookie deste navegador.
+  googleInvitation = (token: string) =>
+    this.post<GoogleInvitation>('/google/invitation', { token });
+  googleStart = (token: string) => this.post<{ url: string }>('/google/start', { token });
+  googleFinish = (state: string, code: string) =>
+    this.post<GoogleCalendar[]>('/google/finish', { state, code });
+  googleChoose = (calendar_id: string) => this.post<void>('/google/calendar', { calendar_id });
+
   agenda = (org: string, start: Date, end: Date) =>
     this.get<AgendaItem[]>(
       `/organizations/${org}/appointments?start=${start.toISOString()}&end=${end.toISOString()}`,

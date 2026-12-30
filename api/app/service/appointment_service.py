@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.gateway.google import Period
 from app.model import (
     UPCOMING,
     Appointment,
@@ -19,6 +20,7 @@ from app.model.errors import ConflictError, InvalidError, NotFoundError
 from app.repository.appointment_repository import AgendaRow, AppointmentRepository
 from app.repository.audit_repository import AuditRepository
 from app.service.crm_rules import check_transition, confirm_at
+from app.service.google_service import GoogleService
 from app.service.opportunity_service import OpportunityService
 
 MAX_AGENDA = timedelta(days=45)
@@ -36,12 +38,13 @@ _CONFLICTS = {
 class AppointmentService:
     """Consultas seguem as permissões da oportunidade e movem o card dela no funil."""
 
-    def __init__(self, db: Session, organization_id: uuid.UUID):
+    def __init__(self, db: Session, organization_id: uuid.UUID, google: GoogleService):
         self.db = db
         self.organization_id = organization_id
         self.appointments = AppointmentRepository(db, organization_id)
         self.opportunities = OpportunityService(db, organization_id)
         self.audit = AuditRepository(db)
+        self.google = google
 
     def agenda(self, start: datetime, end: datetime) -> list[AgendaRow]:
         if not timedelta(0) < end - start <= MAX_AGENDA:
@@ -58,6 +61,9 @@ class AppointmentService:
         starts_at: datetime,
         minutes: int,
     ) -> Appointment:
+        ends_at = starts_at + timedelta(minutes=minutes)
+        # Antes das travas: uma resposta lenta do Google não pode segurar outras pessoas.
+        self.google.ensure_free(professional_id, Period(starts_at, ends_at))
         opportunity = self._change(actor, opportunity_id)
         name = self._check_slot(professional_id, starts_at)
         appointment = Appointment(
@@ -67,7 +73,7 @@ class AppointmentService:
             opportunity_id=opportunity_id,
             professional_id=professional_id,
             starts_at=starts_at,
-            ends_at=starts_at + timedelta(minutes=minutes),
+            ends_at=ends_at,
             status=AppointmentStatus.SCHEDULED,
             created_at=datetime.now(UTC),
             created_by=actor.id,
@@ -90,10 +96,11 @@ class AppointmentService:
         minutes: int,
     ) -> Appointment:
         """Muda horário ou profissional. A confirmação valia para o horário antigo."""
+        ends_at = starts_at + timedelta(minutes=minutes)
+        self.google.ensure_free(professional_id, Period(starts_at, ends_at))
         appointment, opportunity = self._locked(actor, appointment_id, seen_at)
         if appointment.status not in UPCOMING:
             raise ConflictError("Esta consulta já foi encerrada. Marque outra")
-        ends_at = starts_at + timedelta(minutes=minutes)
         wanted = (professional_id, starts_at, ends_at)
         if wanted == (appointment.professional_id, appointment.starts_at, appointment.ends_at):
             return appointment

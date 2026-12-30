@@ -196,6 +196,34 @@ export interface Professional {
   id: string;
   name: string;
   active: boolean;
+  /** Vazio quando este servidor não tem o Google Agenda. */
+  google: 'off' | 'waiting' | 'connected' | 'broken' | null;
+  /** Só a gestão recebe. */
+  google_calendar: string | null;
+}
+
+export interface GoogleInvitation {
+  organization_name: string;
+  professional_name: string;
+}
+
+export interface GoogleCalendar {
+  id: string;
+  name: string;
+  primary: boolean;
+}
+
+/** Compromisso no Google do profissional: só o horário, sem título. */
+export interface BusyPeriod {
+  professional_id: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface Busy {
+  periods: BusyPeriod[];
+  /** Profissionais que não deu para consultar agora. */
+  unknown: string[];
 }
 
 export interface Slot {

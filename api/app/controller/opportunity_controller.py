@@ -3,7 +3,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.controller.deps import ActiveTenant, Commercial, CurrentUser, Db, Staff, Tenant
+from app.controller.deps import (
+    ActiveTenant,
+    Commercial,
+    CurrentUser,
+    Db,
+    GoogleAgenda,
+    Staff,
+    Tenant,
+)
 from app.controller.schemas import (
     AgendaOut,
     EventOut,
@@ -97,10 +105,17 @@ def move_opportunity(
 
 @router.post("/opportunities/{opportunity_id}/lose")
 def lose_opportunity(
-    organization: ActiveTenant, opportunity_id: uuid.UUID, body: LoseIn, user: Commercial, db: Db
+    organization: ActiveTenant,
+    opportunity_id: uuid.UUID,
+    body: LoseIn,
+    user: Commercial,
+    db: Db,
+    google: GoogleAgenda,
 ) -> OpportunityOut:
     service = OpportunityService(db, organization)
-    return OpportunityOut.of(service.lose(user, opportunity_id, body.loss_reason_id))
+    lost = OpportunityOut.of(service.lose(user, opportunity_id, body.loss_reason_id))
+    google.push()  # a perda desmarca a consulta
+    return lost
 
 
 @router.post("/opportunities/{opportunity_id}/reopen")

@@ -20,3 +20,22 @@ li {
   color: var(--link);
   font-weight: 600;
 }
+
+.actions .danger,
+.broken {
+  color: var(--danger);
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+a.primary {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  text-decoration: none;
+}

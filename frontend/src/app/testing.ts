@@ -9,7 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { AgendaItem, Column, Opportunity, PendingTask, Role, User } from './models/crm.model';
+import { AgendaItem, Busy, Column, Opportunity, PendingTask, Role, User } from './models/crm.model';
 import { Session, apiInterceptor } from './services/session';
 
 /** Dados fictícios e uma API falsa para os testes. */
@@ -98,6 +98,13 @@ const answerWhatsApp: HttpInterceptorFn = (request, next) => {
     : of(new HttpResponse({ status: 200, body: { up: whatsapp.up } }));
 };
 
+/** O mesmo para os horários ocupados no Google. */
+export const google = { periods: [], unknown: [] } as Busy;
+const answerGoogle: HttpInterceptorFn = (request, next) =>
+  request.url.includes('/busy?')
+    ? of(new HttpResponse({ status: 200, body: { ...google } }))
+    : next(request);
+
 /** O jsdom ainda não abre janelas. */
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
@@ -105,9 +112,10 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 
 export function setUp(role: Role | null = 'operator', providers: unknown[] = []) {
   Object.assign(whatsapp, { up: true, fails: false, asked: [] });
+  Object.assign(google, { periods: [], unknown: [] });
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(withInterceptors([apiInterceptor, answerWhatsApp])),
+      provideHttpClient(withInterceptors([apiInterceptor, answerWhatsApp, answerGoogle])),
       provideHttpClientTesting(),
       provideRouter([{ path: '**', children: [] }]),
       ...(providers as []),

@@ -69,24 +69,33 @@
               <span>hoje</span>
             }
           </h2>
-          @for (item of day.items; track item.id) {
-            <a
-              [class]="pending(item) ? 'pending' : item.status"
-              routerLink="/"
-              [queryParams]="{
-                clinica: organizationId(),
-                funil: item.pipeline_id,
-                card: item.opportunity_id,
-              }"
-            >
-              <time [attr.datetime]="item.starts_at"
-                >{{ clock(item.starts_at) }} às {{ clock(item.starts_at, item.minutes) }}</time
+          @for (entry of day.entries; track entry.id) {
+            @if (entry.busy; as busy) {
+              <div class="busy">
+                <b>{{ busy.whole ? 'Dia todo' : clock(busy.from) + ' às ' + clock(busy.to) }}</b>
+                <span>Ocupado</span>
+                <span>{{ busy.name }}</span>
+              </div>
+            }
+            @if (entry.item; as item) {
+              <a
+                [class]="pending(item) ? 'pending' : item.status"
+                routerLink="/"
+                [queryParams]="{
+                  clinica: organizationId(),
+                  funil: item.pipeline_id,
+                  card: item.opportunity_id,
+                }"
               >
-              <b>{{ item.contact_name }}</b>
-              <span>{{ item.title }}</span>
-              <span>{{ item.professional_name }}</span>
-              <em>{{ pending(item) ? 'Falta registrar' : names[item.status] }}</em>
-            </a>
+                <time [attr.datetime]="item.starts_at"
+                  >{{ clock(item.starts_at) }} às {{ clock(item.starts_at, item.minutes) }}</time
+                >
+                <b>{{ item.contact_name }}</b>
+                <span>{{ item.title }}</span>
+                <span>{{ item.professional_name }}</span>
+                <em>{{ pending(item) ? 'Falta registrar' : names[item.status] }}</em>
+              </a>
+            }
           } @empty {
             @if (items()) {
               <p>Nenhuma consulta</p>
@@ -100,7 +109,7 @@
         class="panel"
         [organizationId]="organizationId()"
         [list]="professionals()"
-        (changed)="loadProfessionals()"
+        (changed)="refreshPeople()"
         (closed)="managing.set(false)"
       />
     }
@@ -111,6 +120,10 @@
       <p class="error" role="alert">{{ error() }}</p>
     } @else if (items() && !organizations().length) {
       <p>Você ainda não tem acesso a nenhuma clínica. Fale com a gestão.</p>
+    } @else if (unknown()) {
+      <p class="error" role="status">
+        Sem acesso ao Google Agenda de {{ unknown() }}. Os horários podem não estar livres.
+      </p>
     } @else {
       <p>Para marcar uma consulta, abra o card da pessoa no funil.</p>
     }

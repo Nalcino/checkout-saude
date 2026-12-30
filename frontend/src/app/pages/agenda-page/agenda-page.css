@@ -105,6 +105,18 @@ section a {
   overflow-wrap: anywhere;
 }
 
+.busy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1px dashed #b7c4d0;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 a time {
   font-weight: 700;
 }

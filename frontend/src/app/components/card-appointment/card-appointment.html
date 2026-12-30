@@ -97,8 +97,8 @@
       @if (busy().length) {
         <p class="none">
           Ocupado neste dia:
-          @for (item of busy(); track item.id) {
-            {{ clock(item.starts_at) }} às {{ clock(item.starts_at, item.minutes)
+          @for (item of busy(); track $index) {
+            {{ item.whole ? 'o dia todo' : clock(item.from) + ' às ' + clock(item.to)
             }}{{ $last ? '.' : ', ' }}
           }
         </p>

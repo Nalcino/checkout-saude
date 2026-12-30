@@ -21,3 +21,19 @@ export function parseDay(text: string | undefined): Date | null {
   const valid = dayKey(date) === text && date.getFullYear() > 2020 && date.getFullYear() < 2099;
   return valid ? date : null;
 }
+
+/** A parte do período que cai no dia, ou vazio. Um compromisso pode atravessar vários dias. */
+export function within(
+  period: { starts_at: string; ends_at: string },
+  day: Date,
+): { from: string; to: string; whole: boolean } | null {
+  const [first, last] = [day.getTime(), addDays(day, 1).getTime()];
+  const from = Math.max(new Date(period.starts_at).getTime(), first);
+  const to = Math.min(new Date(period.ends_at).getTime(), last);
+  if (from >= to) return null;
+  return {
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    whole: from === first && to === last,
+  };
+}
