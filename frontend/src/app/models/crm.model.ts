@@ -118,6 +118,21 @@ export interface WhatsApp {
   unidentified: number;
 }
 
+/** A página da clínica no Facebook. Traz os leads dos anúncios do Facebook e do Instagram. */
+export interface Meta {
+  state: 'off' | 'disconnected' | 'connected' | 'blocked' | 'unavailable';
+  page_id: string | null;
+  page_name: string | null;
+  /** Vazio se a clínica nunca ligou uma página. */
+  source: LeadSource | null;
+  unreadable: number;
+}
+
+export interface MetaPage {
+  id: string;
+  name: string;
+}
+
 export interface Message {
   id: string;
   direction: 'in' | 'out';

@@ -25,7 +25,7 @@ from app.controller.schemas import (
 )
 from app.gateway.evolution_events import parse
 from app.model import LeadSource
-from app.service.lead_source_service import LeadSourceService, authenticate
+from app.service.lead_source_service import Kind, LeadSourceService, authenticate
 from app.service.whatsapp_service import WhatsAppService
 
 router = APIRouter(tags=["WhatsApp"])
@@ -111,7 +111,7 @@ def send_message(
 
 
 def whatsapp_source(db: Db, credentials: BearerToken) -> LeadSource:
-    return authenticate(db, credentials.credentials if credentials else None, whatsapp=True)
+    return authenticate(db, credentials.credentials if credentials else None, Kind.WHATSAPP)
 
 
 @router.post("/whatsapp/events")

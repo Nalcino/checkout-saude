@@ -47,6 +47,12 @@ services:
       # Sem a chave, criada por make whatsapp, a tela mostra o WhatsApp como não configurado.
       EVOLUTION_URL: http://evolution:8080
       EVOLUTION_KEY: ${EVOLUTION_KEY:-}
+      # Sem as quatro, a tela mostra o Meta Lead Ads como não configurado. Ver docs/meta-lead-ads.md.
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      META_TOKEN: ${META_TOKEN:-}
+      META_URL: ${META_URL:-https://graph.facebook.com/v27.0}
     networks: [default, whatsapp]
     read_only: true
     cap_drop: [ALL]

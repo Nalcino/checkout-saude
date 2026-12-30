@@ -1,0 +1,151 @@
+<h2 id="meta">Facebook e Instagram</h2>
+@if (current(); as now) {
+  @switch (now.state) {
+    @case ('off') {
+      <p>Os anúncios da Meta não estão configurados neste servidor.</p>
+    }
+    @case ('disconnected') {
+      @if (pages(); as options) {
+        @if (options.length) {
+          <form class="box stack" (submit)="connect($event, page.value, funnel.value)">
+            <label class="field">
+              Página da clínica
+              <select #page>
+                @for (option of options; track option.id) {
+                  <option [value]="option.id" [selected]="option.id === now.page_id">
+                    {{ option.name }}
+                  </option>
+                }
+              </select>
+            </label>
+            <p class="hint">Confira o nome: os leads desta página entram nesta clínica.</p>
+            <label class="field">
+              Funil que recebe os leads
+              <select #funnel>
+                @for (option of pipelines(); track option.id) {
+                  <option [value]="option.id" [selected]="option.id === now.source?.pipeline_id">
+                    {{ option.name }}
+                  </option>
+                }
+              </select>
+            </label>
+            <app-operator-picker [operators]="operators()" [(chosen)]="owners" />
+            <div class="buttons">
+              <button class="primary" type="submit" [disabled]="action.busy()">
+                {{ action.busy() ? 'Ligando…' : 'Ligar página' }}
+              </button>
+              <button class="secondary" type="button" (click)="pages.set(null)">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <div class="box stack">
+            <p>
+              Nenhuma página foi compartilhada com a ANX. No Gerenciador de Negócios da Meta, a
+              clínica compartilha a página com a ANX. Depois, procure de novo aqui.
+            </p>
+            <div class="buttons">
+              <button class="secondary" type="button" [disabled]="action.busy()" (click)="choose()">
+                Procurar de novo
+              </button>
+              <button class="secondary" type="button" (click)="pages.set(null)">Cancelar</button>
+            </div>
+          </div>
+        }
+      } @else {
+        <p>Ligue a página da clínica para receber na hora os leads dos formulários de anúncios.</p>
+        <button class="secondary" type="button" [disabled]="action.busy()" (click)="choose()">
+          Escolher página
+        </button>
+      }
+    }
+    @default {
+      <div class="box stack">
+        @if (now.state === 'blocked') {
+          <p class="warning">
+            <b>Os leads de {{ now.page_name }} pararam de chegar.</b> A Meta recusou o acesso à
+            página. Confira se a clínica ainda a compartilha com a ANX e ligue de novo.
+          </p>
+        } @else if (now.state === 'unavailable') {
+          <p class="warning">
+            A Meta não respondeu, e não dá para saber se {{ now.page_name }} está ligada. Os leads
+            que já entraram continuam no funil.
+          </p>
+        } @else {
+          <p>
+            <b>{{ now.page_name }}</b> ligada. Os leads dos formulários entram no funil
+            {{ pipeline() }}.
+          </p>
+        }
+        @if (now.unreadable) {
+          <p>
+            Leads dos últimos 7 dias que não entraram: {{ now.unreadable }}. Vieram sem telefone do
+            Brasil e sem e-mail válido. Confira no Gerenciador de Anúncios.
+          </p>
+        }
+        <app-operator-picker
+          [operators]="operators()"
+          [(chosen)]="owners"
+          [disabled]="action.busy()"
+        />
+        <div class="buttons">
+          @if (ownersChanged()) {
+            <button class="primary" type="button" [disabled]="action.busy()" (click)="saveOwners()">
+              Salvar divisão
+            </button>
+          }
+          @if (confirming()) {
+            <button
+              class="primary danger"
+              type="button"
+              [disabled]="action.busy()"
+              (click)="disconnect()"
+            >
+              Confirmar desligamento
+            </button>
+            <button class="secondary" type="button" (click)="confirming.set(false)">
+              Cancelar
+            </button>
+          } @else {
+            @switch (now.state) {
+              @case ('blocked') {
+                <button
+                  class="primary"
+                  type="button"
+                  [disabled]="action.busy()"
+                  (click)="reconnect()"
+                >
+                  Ligar de novo
+                </button>
+              }
+              @case ('unavailable') {
+                <button class="secondary" type="button" (click)="load()">Tentar de novo</button>
+              }
+              @default {
+                <button
+                  class="secondary"
+                  type="button"
+                  [disabled]="action.busy()"
+                  (click)="recover()"
+                >
+                  {{ action.busy() ? 'Buscando…' : 'Buscar leads dos últimos 7 dias' }}
+                </button>
+              }
+            }
+            <button class="secondary danger" type="button" (click)="confirming.set(true)">
+              Desligar página
+            </button>
+          }
+        </div>
+        @if (confirming()) {
+          <p>Os leads desta página deixam de entrar no CRM até ligar de novo.</p>
+        }
+      </div>
+    }
+  }
+} @else if (!action.error()) {
+  <p>Carregando…</p>
+}
+@if (action.error()) {
+  <p class="error" role="alert">{{ action.error() }}</p>
+}
+<p role="status">{{ action.status() }}</p>

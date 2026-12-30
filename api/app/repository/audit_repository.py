@@ -21,6 +21,12 @@ class AuditRepository:
     ) -> None:
         self.db.add(AuditLog(action=action, actor_id=actor_id, target_id=target_id, detail=detail))
 
+    def has(self, action: str, target_id: uuid.UUID, detail: str) -> bool:
+        query = select(AuditLog.id).where(
+            AuditLog.action == action, AuditLog.target_id == target_id, AuditLog.detail == detail
+        )
+        return self.db.scalar(query.limit(1)) is not None
+
     def count(
         self,
         action: str,

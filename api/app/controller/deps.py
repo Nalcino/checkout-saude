@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.database import get_db, set_actor
 from app.gateway.evolution import Evolution
+from app.gateway.meta import Meta
 from app.model import Role, User
 from app.model.errors import ConflictError, ForbiddenError
 from app.service.auth_service import AuthService
@@ -35,6 +36,19 @@ def whatsapp_gateway(settings: Config) -> Evolution | None:
 
 
 WhatsAppGateway = Annotated[Evolution | None, Depends(whatsapp_gateway)]
+
+
+@lru_cache
+def _meta() -> Meta:
+    return Meta(get_settings())
+
+
+def meta_gateway(settings: Config) -> Meta | None:
+    """None quando a Meta não está configurada neste servidor."""
+    return _meta() if settings.meta_enabled else None
+
+
+MetaGateway = Annotated[Meta | None, Depends(meta_gateway)]
 
 
 Token = Annotated[str | None, Depends(session_token)]

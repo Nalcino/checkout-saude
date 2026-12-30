@@ -13,6 +13,7 @@ from app.controller import (
     contact_controller,
     dashboard_controller,
     intake_controller,
+    meta_controller,
     opportunity_controller,
     organization_controller,
     pipeline_controller,
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(task_controller.router)
     app.include_router(intake_controller.router)
     app.include_router(whatsapp_controller.router)
+    app.include_router(meta_controller.router)
     app.include_router(dashboard_controller.router)
 
     @app.get("/health", tags=["Operação"])

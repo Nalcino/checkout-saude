@@ -1,4 +1,5 @@
 import uuid
+from enum import StrEnum
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -12,6 +13,12 @@ from app.repository.lead_source_repository import LeadSourceRepository, by_token
 from app.repository.opportunity_repository import OpportunityRepository
 from app.repository.organization_repository import OrganizationRepository
 from app.repository.pipeline_repository import PipelineRepository
+
+
+class Kind(StrEnum):
+    CODE = "code"  # site, formulário ou outro sistema
+    WHATSAPP = "whatsapp"
+    PAGE = "page"  # página do Facebook
 
 
 class LeadSourceService:
@@ -57,32 +64,62 @@ class LeadSourceService:
     def prepare_whatsapp(
         self, *, name: str, pipeline_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
     ) -> tuple[LeadSource, str]:
-        """Cria o número da clínica ou reaproveita o que já existiu, com um código novo.
-
-        Sem commit: quem chama ainda precisa criar a conexão.
-        """
-        self._check_pipeline(pipeline_id)
-        check_owners(self.opportunities, owner_ids)
+        """O número da clínica, com um código novo."""
         token = security.new_token()
-        source = self.sources.whatsapp(lock=True)
-        if not source:
-            source = LeadSource(
-                id=uuid.uuid4(),
-                organization_id=self.organization_id,
-                name=name,
-                window_count=0,
-                whatsapp=True,
-            )
+        source = self.sources.whatsapp(lock=True) or self._new(name, whatsapp=True)
+        self._prepare(source, token, pipeline_id, owner_ids)
+        return source, token
+
+    def prepare_page(
+        self,
+        *,
+        name: str,
+        page_id: str,
+        page_name: str,
+        pipeline_id: uuid.UUID,
+        owner_ids: "list[uuid.UUID]",
+    ) -> LeadSource:
+        """A página do Facebook. O código sai do número dela: cada página, uma clínica só."""
+        source = self.sources.page(lock=True) or self._new(name)
+        source.page_id, source.page_name = page_id, page_name
+        in_use = "Esta página já está ligada a outra clínica"
+        self._prepare(source, security.page_code(page_id), pipeline_id, owner_ids, in_use=in_use)
+        return source
+
+    def _new(self, name: str, *, whatsapp: bool = False) -> LeadSource:
+        return LeadSource(
+            id=uuid.uuid4(),
+            organization_id=self.organization_id,
+            name=name,
+            window_count=0,
+            whatsapp=whatsapp,
+        )
+
+    def _prepare(
+        self,
+        source: LeadSource,
+        token: str,
+        pipeline_id: uuid.UUID,
+        owner_ids: "list[uuid.UUID]",
+        *,
+        in_use: str = "",
+    ) -> None:
+        """Cria ou reaproveita. Sem commit: quem chama ainda precisa criar a conexão."""
+        with self.db.no_autoflush:
+            self._check_pipeline(pipeline_id)
+            check_owners(self.opportunities, owner_ids)
         source.pipeline_id, source.active = pipeline_id, True
         source.token_hash = security.digest(token)
+        name = source.name
         self.db.add(source)
         try:
             self.db.flush()
         except IntegrityError as error:
             self.db.rollback()
+            if in_use and "uq_lead_sources_token" in str(error.orig):
+                raise ConflictError(in_use, "page_id") from error
             raise ConflictError(f"Já existe uma integração chamada {name}") from error
         self.sources.set_owners(source.id, set(owner_ids))
-        return source, token
 
     def set_owners(
         self, actor: User, source_id: uuid.UUID, owner_ids: "list[uuid.UUID]"
@@ -110,9 +147,9 @@ class LeadSourceService:
         return token
 
     def _get(self, source_id: uuid.UUID, *, by_code: bool = False) -> LeadSource:
-        """by_code deixa o WhatsApp de fora: só a conexão dele troca o código ou o desliga."""
+        """by_code deixa de fora o WhatsApp e a Meta: só a conexão deles troca o código."""
         source = self.sources.get_locked(source_id)
-        if not source or (by_code and source.whatsapp):
+        if not source or (by_code and kind_of(source) != Kind.CODE):
             raise NotFoundError("Integração não encontrada")
         return source
 
@@ -138,7 +175,13 @@ def check_owners(
     return operators
 
 
-def authenticate(db: Session, token: str | None, *, whatsapp: bool = False) -> LeadSource:
+def kind_of(source: LeadSource) -> Kind:
+    if source.whatsapp:
+        return Kind.WHATSAPP
+    return Kind.PAGE if source.page_id else Kind.CODE
+
+
+def authenticate(db: Session, token: str | None, kind: Kind = Kind.CODE) -> LeadSource:
     """Descobre a integração pelo código e passa a enxergar só a clínica dela.
 
     O código de um formulário não serve para enviar mensagens, nem o contrário.
@@ -147,7 +190,7 @@ def authenticate(db: Session, token: str | None, *, whatsapp: bool = False) -> L
         token_hash = security.digest(token)
         set_integration(db, token_hash)
         source = by_token(db, token_hash)
-        if source and source.active and source.whatsapp == whatsapp:
+        if source and source.active and kind_of(source) == kind:
             set_integration(db, token_hash, source.organization_id)
             if OrganizationRepository(db).get_visible(source.organization_id):
                 return source
