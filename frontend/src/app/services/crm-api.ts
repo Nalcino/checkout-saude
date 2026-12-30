@@ -13,6 +13,8 @@ import {
   LeadSource,
   LossReason,
   Message,
+  Meta,
+  MetaPage,
   NewAccount,
   NewOpportunity,
   Opportunity,
@@ -123,6 +125,15 @@ export class CrmApi {
       request_id,
       text,
     });
+
+  meta = (org: string) => this.get<Meta>(`/organizations/${org}/meta`);
+  metaPages = (org: string) => this.get<MetaPage[]>(`/organizations/${org}/meta/pages`);
+  connectMeta = (org: string, page_id: string, pipeline_id: string, owner_ids: string[]) =>
+    this.put<void>(`/organizations/${org}/meta`, { page_id, pipeline_id, owner_ids });
+  disconnectMeta = (org: string) =>
+    firstValueFrom(this.http.delete<void>(`/api/organizations/${org}/meta`));
+  recoverMeta = (org: string) =>
+    this.post<{ added: number; more: boolean }>(`/organizations/${org}/meta/recover`, {});
 
   dashboard = (org: string, pipeline: string, start: Date, end: Date) =>
     this.get<Dashboard>(

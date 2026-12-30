@@ -109,8 +109,19 @@ class IntakeService:
         self.db.commit()
         return results
 
-    def receive(self, source: LeadSource, lead: Lead, external_id: str | None) -> None:
-        """Lead de um sistema externo. Nunca se perde: quem já está no funil gera um aviso."""
+    def receive(
+        self,
+        source: LeadSource,
+        lead: Lead,
+        external_id: str | None,
+        *,
+        at: datetime | None = None,
+    ) -> None:
+        """
+        Lead de um sistema externo. Nunca se perde: quem já está no funil gera um aviso. "at" é
+        quando a pessoa pediu contato, se o lead chegou atrasado.
+        """
+        since = at or datetime.now(UTC)
         self.lock()
         self.count(source.id, LEADS_PER_MINUTE)
         request_id = uuid.uuid5(source.id, external_id) if external_id else None
@@ -123,8 +134,8 @@ class IntakeService:
             self.opportunities.record(
                 current.id, "lead_returned", note=lead.message or lead.title, request_id=request_id
             )
-            now = datetime.now(UTC)
-            self.opportunities.remind(current.id, f"Retornar: novo contato por {source.name}", now)
+            title = f"Retornar: novo contato por {source.name}"
+            self.opportunities.remind(current.id, title, since)
         else:
             stage = self.opportunities.active_stages(source.pipeline_id)[0]
             card = self._card(
@@ -136,7 +147,7 @@ class IntakeService:
                 owner=self._next_owner(source.id),
                 request_id=request_id,
             )
-            self.opportunities.remind(card, FIRST_CONTACT_TITLE, datetime.now(UTC))
+            self.opportunities.remind(card, FIRST_CONTACT_TITLE, since)
         self.audit.add("lead.received", actor_id=None, target_id=source.id)
         self.db.commit()
 

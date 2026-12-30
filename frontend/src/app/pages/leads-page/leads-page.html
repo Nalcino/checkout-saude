@@ -44,6 +44,13 @@
               [pipelines]="activePipelines()"
               [operators]="operators()"
             />
+            <app-meta-connection
+              aria-labelledby="meta"
+              role="region"
+              [organizationId]="id"
+              [pipelines]="activePipelines()"
+              [operators]="operators()"
+            />
           }
         } @else {
           <p>Esta clínica ainda não tem um funil ativo para receber leads.</p>

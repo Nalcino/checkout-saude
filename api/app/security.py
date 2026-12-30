@@ -72,6 +72,12 @@ def decrypt(value: str) -> str:
     return _fernet().decrypt(value.encode()).decode()
 
 
+def page_code(page_id: str) -> str:
+    """Código interno de uma página do Facebook. O número dela é público, e este não pode ser."""
+    key = get_settings().search_key.get_secret_value().encode()
+    return hmac.new(key, f"facebook-page:{page_id}".encode(), hashlib.sha256).hexdigest()
+
+
 def search_index(organization_id: uuid.UUID, field: str, value: str) -> str:
     """Impressão digital para achar um valor cifrado por igualdade.
 

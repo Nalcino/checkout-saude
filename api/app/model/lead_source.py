@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -30,6 +31,13 @@ class LeadSource(Base):
             unique=True,
             postgresql_where=text("whatsapp"),
         ),
+        Index(
+            "uq_lead_sources_page",
+            "organization_id",
+            unique=True,
+            postgresql_where=text("page_id IS NOT NULL"),
+        ),
+        CheckConstraint("NOT whatsapp OR page_id IS NULL", name="ck_lead_sources_kind"),
         ForeignKeyConstraint(
             ["organization_id", "pipeline_id"],
             ["pipelines.organization_id", "pipelines.id"],
@@ -45,6 +53,9 @@ class LeadSource(Base):
     active: Mapped[bool] = mapped_column(default=True)
     # O número de WhatsApp da clínica. No máximo um, com a conexão guardada na Evolution API.
     whatsapp: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # A página da clínica no Facebook. No máximo uma. Vazia nas demais integrações.
+    page_id: Mapped[str | None] = mapped_column(String(30))
+    page_name: Mapped[str | None] = mapped_column(String(200))
     last_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Contagem do minuto atual, para conter um código vazado ou um sistema em repetição.
     window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

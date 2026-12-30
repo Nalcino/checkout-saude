@@ -29,6 +29,16 @@ class Settings(BaseSettings):
     # Onde a Evolution entrega as mensagens recebidas, por dentro da rede.
     whatsapp_events_url: str = "http://api:8000/whatsapp/events"
 
+    # Aplicativo da ANX na Meta. Sem os quatro, o Meta Lead Ads fica desligado.
+    meta_app_id: str = Field(default="", pattern=r"^[0-9]*$")
+    # Assina os avisos. Quem o conhece consegue criar leads em qualquer clínica.
+    meta_app_secret: SecretStr = SecretStr("")
+    # Só confirma o endereço dos avisos, no cadastro do aplicativo.
+    meta_verify_token: SecretStr = SecretStr("")
+    # Do usuário do sistema no Gerenciador de Negócios. Alcança as páginas de todas as clínicas.
+    meta_token: SecretStr = SecretStr("")
+    meta_url: str = "https://graph.facebook.com/v27.0"
+
     session_idle_minutes: int = 60
     session_max_hours: int = 12
     invite_hours: int = 72
@@ -45,6 +55,14 @@ class Settings(BaseSettings):
     @property
     def whatsapp_enabled(self) -> bool:
         return bool(self.evolution_url and self.evolution_key.get_secret_value())
+
+    @property
+    def meta_enabled(self) -> bool:
+        return all(self._meta_values())
+
+    def _meta_values(self) -> list[str]:
+        secrets = (self.meta_app_secret, self.meta_verify_token, self.meta_token)
+        return [self.meta_app_id, *(s.get_secret_value() for s in secrets)]
 
     def key_list(self) -> list[str]:
         return [k.strip() for k in self.encryption_keys.get_secret_value().split(",") if k.strip()]
@@ -65,6 +83,12 @@ class Settings(BaseSettings):
             raise ValueError("A chave de desenvolvimento não pode ser usada em produção")
         if self.whatsapp_enabled and len(self.evolution_key.get_secret_value()) < 32:
             raise ValueError("EVOLUTION_KEY precisa de pelo menos 32 caracteres")
+        if any(self._meta_values()) and not self.meta_enabled:
+            raise ValueError("Preencha as quatro variáveis META_ ou nenhuma")
+        if self.meta_enabled and any(len(v) < 32 for v in self._meta_values()[1:]):
+            raise ValueError("Os segredos META_ precisam de pelo menos 32 caracteres")
+        if self.is_production and not self.meta_url.startswith("https://"):
+            raise ValueError("META_URL precisa usar HTTPS em produção")
         return self
 
 

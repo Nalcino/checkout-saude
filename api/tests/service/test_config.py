@@ -34,3 +34,19 @@ def test_production_refuses_a_weak_search_key(key):
     with pytest.raises(ValidationError) as error:
         make(search_key=key)
     assert key not in str(error.value)
+
+
+def test_meta_is_all_or_nothing_and_requires_strong_secrets():
+    full = {
+        "meta_app_id": "1",
+        "meta_app_secret": "a" * 32,
+        "meta_verify_token": "b" * 32,
+        "meta_token": "c" * 32,
+    }
+    assert not make().meta_enabled
+    assert make(**full).meta_enabled
+    weak = {"meta_token": ""}, {"meta_app_secret": "curto-demais"}, {"meta_url": "http://meta"}
+    for change in weak:
+        with pytest.raises(ValidationError) as error:
+            make(**full | change)
+        assert "curto-demais" not in str(error.value)

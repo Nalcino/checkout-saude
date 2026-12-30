@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.model import LeadSource, LeadSourceOwner, Role, User
@@ -13,12 +13,18 @@ class LeadSourceRepository:
         self._mine = select(LeadSource).where(LeadSource.organization_id == organization_id)
 
     def list(self) -> "list[LeadSource]":
-        """As que enviam leads por código. O WhatsApp tem a própria tela."""
-        query = self._mine.where(LeadSource.whatsapp.is_(False))
+        """As que enviam leads por código. O WhatsApp e a Meta têm a própria tela."""
+        query = self._mine.where(LeadSource.whatsapp.is_(False), LeadSource.page_id.is_(None))
         return [*self.db.scalars(query.order_by(LeadSource.name, LeadSource.id))]
 
     def whatsapp(self, *, lock: bool = False) -> LeadSource | None:
-        query = self._mine.where(LeadSource.whatsapp)
+        return self._one(self._mine.where(LeadSource.whatsapp), lock=lock)
+
+    def page(self, *, lock: bool = False) -> LeadSource | None:
+        """A página do Facebook da clínica, mesmo desligada."""
+        return self._one(self._mine.where(LeadSource.page_id.is_not(None)), lock=lock)
+
+    def _one(self, query: Select[tuple[LeadSource]], *, lock: bool) -> LeadSource | None:
         if lock:
             query = query.with_for_update().execution_options(populate_existing=True)
         return self.db.scalar(query)

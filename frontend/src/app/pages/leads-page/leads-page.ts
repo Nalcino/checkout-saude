@@ -14,6 +14,7 @@ import {
 import { Router } from '@angular/router';
 import { ImportSheet } from '../../components/import-sheet/import-sheet';
 import { MainNav } from '../../components/main-nav/main-nav';
+import { MetaConnection } from '../../components/meta-connection/meta-connection';
 import { OperatorPicker } from '../../components/operator-picker/operator-picker';
 import { WhatsAppConnection } from '../../components/whatsapp-connection/whatsapp-connection';
 import { LeadSource, Operator, Organization, Pipeline } from '../../models/crm.model';
@@ -27,7 +28,15 @@ const NEW = 'new';
 /** Por onde os leads entram: planilha e sistemas externos. */
 @Component({
   selector: 'app-leads-page',
-  imports: [DatePipe, ImportSheet, MainNav, OperatorPicker, WhatsAppConnection, WhatsAppStatus],
+  imports: [
+    DatePipe,
+    ImportSheet,
+    MainNav,
+    MetaConnection,
+    OperatorPicker,
+    WhatsAppConnection,
+    WhatsAppStatus,
+  ],
   templateUrl: './leads-page.html',
   styleUrls: [
     '../shell.css',

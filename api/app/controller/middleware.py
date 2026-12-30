@@ -3,11 +3,11 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY = 64 * 1024
-# Um aviso do WhatsApp traz o texto inteiro e a miniatura da imagem.
-LARGER_BODIES = {"/whatsapp/events": 1024 * 1024}
+# Um aviso do WhatsApp traz a miniatura da imagem, e um da Meta, até mil leads.
+LARGER_BODIES = {"/whatsapp/events": 1024 * 1024, "/meta/events": 1024 * 1024}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-# Chamada por sistemas externos com um código próprio, e não com o cookie: não há CSRF.
-EXTERNAL_PATHS = {"/leads", "/whatsapp/events"}
+# Chamada por sistemas externos com código ou assinatura, e não com o cookie: não há CSRF.
+EXTERNAL_PATHS = {"/leads", "/whatsapp/events", "/meta/events"}
 
 
 def _error(status: int, message: str) -> JSONResponse:

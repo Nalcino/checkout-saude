@@ -22,6 +22,7 @@ from app.model import Consent, Direction, MessageKind, MessageStatus, Opportunit
 from app.repository.opportunity_repository import Card
 from app.repository.task_repository import PendingTask
 from app.service.intake_service import Lead, Outcome
+from app.service.meta_service import MetaState
 
 
 def _clean(value: str) -> str:
@@ -455,6 +456,35 @@ class LeadIn(ContactIn):
             message=self.message,
             consent=answers[self.consent],
         )
+
+
+# Meta Lead Ads
+
+
+class MetaIn(Input):
+    page_id: str = Field(pattern=r"^[0-9]{1,30}$")
+    pipeline_id: uuid.UUID
+    owner_ids: OwnerIds = []
+
+
+class MetaPageOut(Output):
+    id: str
+    name: str
+
+
+class MetaOut(BaseModel):
+    state: MetaState
+    page_id: str | None
+    page_name: str | None
+    source: LeadSourceOut | None = Field(description="Vazio se a clínica nunca ligou uma página")
+    unreadable: int = Field(
+        description="Leads dos últimos 7 dias sem telefone do Brasil nem e-mail válido"
+    )
+
+
+class RecoveryOut(Output):
+    added: int
+    more: bool = Field(description="Ainda há leads para buscar: chame de novo")
 
 
 # WhatsApp

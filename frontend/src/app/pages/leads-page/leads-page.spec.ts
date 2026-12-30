@@ -50,6 +50,9 @@ describe('LeadsPage', () => {
     ]);
     await serveSources(list);
     http
+      .expectOne('/api/organizations/a/meta')
+      .flush({ state: 'off', page_id: null, page_name: null, source: null, unreadable: 0 });
+    http
       .expectOne('/api/organizations/a/whatsapp')
       .flush({ state: 'off', phone: null, source: null, unidentified: 0 });
     await render();
